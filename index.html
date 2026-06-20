@@ -1,0 +1,2068 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>水印大王 — 企业签到水印工具</title>
+<style>
+  :root {
+    --bg: #f5f5f7;
+    --panel: #ffffff;
+    --border: #e5e5ea;
+    --border-strong: #d1d1d6;
+    --ink: #1c1c1e;
+    --ink-muted: #6e6e73;
+    --ink-faint: #9a9aa0;
+    --accent: #2563eb;
+    --accent-soft: #dbeafe;
+    --danger: #dc2626;
+    --success: #16a34a;
+    --radius: 10px;
+    --radius-sm: 6px;
+    --shadow-sm: 0 1px 2px rgba(0,0,0,.04);
+    --shadow: 0 4px 16px rgba(0,0,0,.08);
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; font-family: var(--font); color: var(--ink); background: var(--bg); font-size: 14px; overflow: hidden; }
+  button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; }
+  input, select { font-family: inherit; font-size: inherit; color: inherit; }
+
+  .app {
+    display: grid;
+    grid-template-rows: 52px 1fr 60px;
+    grid-template-columns: 280px 1fr 340px;
+    grid-template-areas:
+      "header header header"
+      "left   main   right"
+      "footer footer footer";
+    height: 100vh;
+  }
+
+  /* Header */
+  .header {
+    grid-area: header;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center;
+    padding: 0 20px; gap: 16px;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; }
+  .brand-mark {
+    width: 32px; height: 32px;
+    background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 50%, #b45309 100%);
+    border-radius: 8px; display: grid; place-items: center;
+    font-size: 18px;
+    box-shadow: 0 2px 6px rgba(217, 119, 6, 0.35);
+    line-height: 1;
+  }
+  .header-spacer { flex: 1; }
+  .header-action {
+    padding: 6px 12px; border-radius: var(--radius-sm);
+    font-size: 13px; color: var(--ink-muted);
+  }
+  .header-action:hover { background: #f0f0f3; }
+  .header-action.primary { background: var(--accent); color: white; }
+  .header-action.primary:hover { background: #1d4ed8; }
+
+  /* Left */
+  .left {
+    grid-area: left;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+  .panel-head {
+    padding: 14px 16px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .panel-title {
+    font-size: 13px; font-weight: 600; color: var(--ink);
+  }
+  .panel-title small { color: var(--ink-faint); font-weight: 400; font-size: 11px; display: block; margin-top: 2px; }
+  .panel-body { flex: 1; overflow-y: auto; padding: 16px; }
+
+  .preview-card {
+    background: #1c1c1e;
+    color: white;
+    border-radius: 12px;
+    padding: 20px 16px;
+    text-align: center;
+    margin-bottom: 16px;
+    box-shadow: var(--shadow);
+  }
+  .preview-card .big-time {
+    font-size: 36px;
+    font-weight: 300;
+    letter-spacing: 1px;
+    font-variant-numeric: tabular-nums;
+    margin-bottom: 12px;
+  }
+  .preview-card .small-line {
+    font-size: 13px;
+    color: rgba(255,255,255,0.9);
+    display: flex; align-items: center; justify-content: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .preview-card .small-line .pin { color: #ef4444; }
+
+  .feature-list {
+    list-style: none;
+    font-size: 12px;
+    color: var(--ink-muted);
+  }
+  .feature-list li {
+    padding: 8px 0;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    border-bottom: 1px solid #f0f0f3;
+  }
+  .feature-list li:last-child { border-bottom: none; }
+  .feature-list .ico { color: var(--accent); flex-shrink: 0; }
+
+  /* ==== Location Library ==== */
+  .loc-lib-search {
+    width: 100%;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    margin-bottom: 10px;
+  }
+  .loc-lib-search:focus { outline: none; border-color: var(--accent); }
+
+  .tag-area {
+    margin-bottom: 12px;
+    padding: 8px;
+    background: #f7f7f8;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+  }
+  .tag-area-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 6px;
+  }
+  .tag-area-header .label {
+    font-size: 11px;
+    color: var(--ink-muted);
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    font-weight: 600;
+  }
+  .tag-manage-btn {
+    font-size: 11px;
+    color: var(--accent);
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+  .tag-manage-btn:hover { background: var(--accent-soft); }
+  .tag-manage-btn.active { background: var(--accent); color: white; }
+
+  .tag-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    max-height: 140px;
+    overflow-y: auto;
+    padding: 2px;
+  }
+  .tag-tab {
+    display: flex; align-items: center; gap: 4px;
+    padding: 5px 8px;
+    font-size: 12px;
+    color: var(--ink-muted);
+    background: white;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    border: 1px solid var(--border);
+    transition: all .15s;
+    position: relative;
+    min-width: 0;
+  }
+  .tag-tab .tag-name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tag-tab:hover { background: #f0f7ff; border-color: var(--accent-soft); }
+  .tag-tab.active {
+    background: var(--accent);
+    color: white;
+    border-color: var(--accent);
+  }
+  .tag-tab.active .tag-count { color: rgba(255,255,255,.85); }
+  .tag-tab .tag-count {
+    font-size: 10px;
+    color: var(--ink-faint);
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .tag-tab .tag-del {
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    display: none;
+    place-items: center;
+    font-size: 10px;
+    background: rgba(0,0,0,.06);
+    color: var(--danger);
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+  .tag-tab .tag-del:hover { background: rgba(220,38,38,.15); }
+  .tag-tab.active .tag-del { background: rgba(255,255,255,.25); color: white; }
+  .tag-tab.active .tag-del:hover { background: rgba(255,255,255,.4); }
+  .tag-area.manage-mode .tag-tab .tag-del { display: grid; }
+
+  .tag-tab-empty {
+    grid-column: 1 / -1;
+    text-align: center;
+    color: var(--ink-faint);
+    font-size: 11px;
+    padding: 8px 0;
+  }
+
+  /* 删除 tag 时显示已删除的提示 */
+  .tag-tab.disabled-tmp {
+    opacity: .5;
+    pointer-events: none;
+  }
+
+  .loc-list {
+    list-style: none;
+    max-height: 280px;
+    overflow-y: auto;
+  }
+  .loc-item {
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    margin-bottom: 4px;
+    background: #fafafa;
+    border: 1px solid transparent;
+    display: flex; align-items: center; gap: 8px;
+    transition: all .15s;
+  }
+  .loc-item:hover { background: #f0f7ff; border-color: var(--accent-soft); }
+  .loc-item.selected {
+    background: var(--accent);
+    color: white;
+  }
+  .loc-item .pin-ico { color: #ef4444; font-size: 14px; flex-shrink: 0; }
+  .loc-item.selected .pin-ico { color: white; }
+  .loc-item .loc-text {
+    flex: 1;
+    font-size: 13px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .loc-item .loc-del {
+    opacity: 0;
+    color: var(--danger);
+    font-size: 11px;
+    padding: 2px 6px;
+    border-radius: 3px;
+    flex-shrink: 0;
+  }
+  .loc-item:hover .loc-del { opacity: 1; }
+  .loc-item .loc-del:hover { background: rgba(220,38,38,.15); }
+  .loc-item.selected .loc-del { color: white; }
+
+  .loc-empty {
+    text-align: center;
+    color: var(--ink-faint);
+    font-size: 12px;
+    padding: 20px 0;
+  }
+
+  .add-loc-form {
+    margin-top: 12px;
+    padding: 10px;
+    background: #f7f7f8;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+  }
+  .add-loc-form .form-row { margin-bottom: 6px; }
+  .add-loc-form .form-row:last-child { margin-bottom: 0; }
+  .add-loc-form input, .add-loc-form select {
+    width: 100%;
+    padding: 5px 8px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-size: 12px;
+  }
+  .add-loc-form input:focus, .add-loc-form select:focus {
+    outline: none; border-color: var(--accent);
+  }
+  .add-loc-form .form-label {
+    font-size: 11px;
+    color: var(--ink-muted);
+    margin-bottom: 3px;
+    display: block;
+  }
+  .add-loc-form .form-actions {
+    display: flex; gap: 6px; margin-top: 8px;
+  }
+  .add-loc-form button {
+    flex: 1;
+    padding: 5px;
+    border-radius: 4px;
+    font-size: 12px;
+  }
+  .btn-primary-mini {
+    background: var(--accent); color: white;
+  }
+  .btn-primary-mini:hover { background: #1d4ed8; }
+  .btn-secondary-mini {
+    background: white; color: var(--ink-muted);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary-mini:hover { background: #f0f0f3; }
+
+  .loc-toolbar {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 8px;
+  }
+  .loc-toolbar .title {
+    font-size: 11px;
+    color: var(--ink-muted);
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    font-weight: 600;
+  }
+  .loc-toolbar .add-toggle {
+    font-size: 11px;
+    color: var(--accent);
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+  .loc-toolbar .add-toggle:hover { background: var(--accent-soft); }
+
+  /* Main */
+  .main {
+    grid-area: main;
+    overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  .thumb-strip {
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    padding: 10px 16px;
+    display: flex; gap: 8px; align-items: center;
+    min-height: 88px;
+  }
+  .thumb-strip-label {
+    font-size: 12px; color: var(--ink-muted);
+    margin-right: 4px; flex-shrink: 0;
+  }
+  .thumb-list { display: flex; gap: 8px; flex: 1; overflow-x: auto; }
+  .thumb {
+    width: 68px; height: 68px;
+    border-radius: var(--radius-sm);
+    border: 2px solid transparent;
+    background: #f0f0f3;
+    flex-shrink: 0; cursor: pointer;
+    position: relative; overflow: hidden;
+    background-size: cover; background-position: center;
+  }
+  .thumb.active { border-color: var(--accent); }
+  .thumb .thumb-del {
+    position: absolute; top: 2px; right: 2px;
+    width: 18px; height: 18px;
+    background: rgba(0,0,0,.6); color: white;
+    border-radius: 50%;
+    display: none; place-items: center;
+    font-size: 11px; line-height: 1;
+  }
+  .thumb:hover .thumb-del { display: grid; }
+  .thumb-add {
+    width: 68px; height: 68px;
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-sm);
+    display: grid; place-items: center;
+    color: var(--ink-muted); font-size: 20px;
+    cursor: pointer; flex-shrink: 0;
+  }
+  .thumb-add:hover { border-color: var(--accent); color: var(--accent); background: #f0f7ff; }
+
+  .preview {
+    flex: 1;
+    background:
+      linear-gradient(45deg, #ececef 25%, transparent 25%),
+      linear-gradient(-45deg, #ececef 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #ececef 75%),
+      linear-gradient(-45deg, transparent 75%, #ececef 75%);
+    background-size: 20px 20px;
+    background-position: 0 0, 0 10px, 10px -10px, 10px 0px;
+    display: grid; place-items: center;
+    position: relative; overflow: hidden;
+  }
+  .preview-empty {
+    text-align: center; color: var(--ink-muted); pointer-events: none;
+  }
+  .preview-empty-icon { font-size: 56px; margin-bottom: 12px; opacity: .3; }
+  .preview-empty-text { font-size: 14px; }
+  .preview-empty-hint { font-size: 12px; color: var(--ink-faint); margin-top: 8px; }
+  #previewCanvas {
+    max-width: 80%; max-height: 80%;
+    box-shadow: var(--shadow); background: white;
+    cursor: grab;
+  }
+  #previewCanvas.dragging { cursor: grabbing; }
+  .preview-toolbar {
+    position: absolute;
+    bottom: 16px; left: 50%; transform: translateX(-50%);
+    background: rgba(28,28,30,.88);
+    backdrop-filter: blur(10px);
+    color: white; padding: 6px;
+    border-radius: 10px;
+    display: flex; gap: 4px;
+  }
+  .preview-tool {
+    padding: 6px 10px; border-radius: 6px;
+    font-size: 12px; color: white;
+  }
+  .preview-tool:hover { background: rgba(255,255,255,.15); }
+  .preview-tool.danger:hover { background: rgba(220,38,38,.4); }
+  .preview-info {
+    position: absolute;
+    top: 12px; left: 12px;
+    background: rgba(28,28,30,.7);
+    color: white;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+  .preview-hint {
+    position: absolute;
+    top: 12px; right: 12px;
+    background: rgba(28,28,30,.7);
+    color: white;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 11px;
+  }
+  .preview.drag-over {
+    background-color: #dbeafe;
+    outline: 3px dashed var(--accent);
+    outline-offset: -10px;
+  }
+  .drag-hint {
+    position: absolute; inset: 0;
+    display: none;
+    align-items: center; justify-content: center;
+    color: var(--accent);
+    font-size: 16px; font-weight: 500;
+    pointer-events: none;
+  }
+  .preview.drag-over .drag-hint { display: flex; }
+
+  /* Right */
+  .right {
+    grid-area: right;
+    background: var(--panel);
+    border-left: 1px solid var(--border);
+    overflow-y: auto;
+  }
+  .prop-section {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .prop-section h3 {
+    font-size: 11px; font-weight: 600;
+    color: var(--ink-muted); text-transform: uppercase;
+    letter-spacing: .04em;
+    margin-bottom: 10px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .prop-section h3 .hint { font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--ink-faint); font-size: 11px; }
+  .prop-row { margin-bottom: 10px; }
+  .prop-row:last-child { margin-bottom: 0; }
+  .prop-label {
+    display: flex; justify-content: space-between;
+    font-size: 12px; color: var(--ink-muted);
+    margin-bottom: 4px;
+  }
+  .prop-label .val { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .prop-input, .prop-select {
+    width: 100%;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: white;
+    font-size: 13px;
+  }
+  .prop-input:focus, .prop-select:focus { outline: none; border-color: var(--accent); }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  .color-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .color-swatch {
+    width: 28px; height: 28px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    flex-shrink: 0; cursor: pointer; position: relative;
+  }
+  .color-swatch.active {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-soft);
+  }
+  .position-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+  }
+  .pos-cell {
+    aspect-ratio: 1;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    display: grid; place-items: center;
+    cursor: pointer; background: #fafafa;
+    position: relative;
+  }
+  .pos-cell:hover { background: #f0f0f3; }
+  .pos-cell.active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+  .pos-cell::after {
+    content: ''; width: 6px; height: 6px;
+    background: var(--ink-muted);
+    border-radius: 50%;
+    opacity: .4;
+  }
+  .pos-cell.active::after { background: var(--accent); opacity: 1; }
+  .toggle-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 0;
+  }
+  .toggle-row + .toggle-row { border-top: 1px solid #f0f0f3; }
+  .toggle-row > .row-left { display: flex; align-items: center; gap: 6px; }
+  .toggle-row > .row-left span { font-size: 13px; }
+  .toggle {
+    width: 32px; height: 18px;
+    background: #d1d1d6;
+    border-radius: 999px;
+    position: relative;
+    cursor: pointer;
+    transition: background .15s;
+    flex-shrink: 0;
+  }
+  .toggle::after {
+    content: '';
+    position: absolute;
+    top: 2px; left: 2px;
+    width: 14px; height: 14px;
+    background: white;
+    border-radius: 50%;
+    transition: transform .15s;
+  }
+  .toggle.on { background: var(--accent); }
+  .toggle.on::after { transform: translateX(14px); }
+  .reset-pos-btn {
+    width: 100%;
+    padding: 8px;
+    background: white;
+    color: var(--ink-muted);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    margin-top: 8px;
+  }
+  .reset-pos-btn:hover { background: #f0f0f3; }
+
+  /* Footer */
+  .footer {
+    grid-area: footer;
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    padding: 0 20px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .footer-info { font-size: 13px; color: var(--ink-muted); }
+  .footer-info strong { color: var(--ink); }
+  .footer-spacer { flex: 1; }
+  .footer-btn {
+    padding: 8px 16px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    border: 1px solid var(--border);
+    color: var(--ink);
+    background: white;
+  }
+  .footer-btn:hover:not(:disabled) { background: #f0f0f3; }
+  .footer-btn.primary {
+    background: var(--ink); color: white; border-color: var(--ink);
+  }
+  .footer-btn.primary:hover:not(:disabled) { background: #000; }
+  .footer-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,.4);
+    display: none;
+    align-items: center; justify-content: center;
+    z-index: 100;
+  }
+  .modal-backdrop.show { display: flex; }
+  .modal {
+    background: white;
+    border-radius: 12px;
+    width: 460px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.2);
+    overflow: hidden;
+    max-height: 90vh;
+    display: flex; flex-direction: column;
+  }
+  .modal-head {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .modal-title { font-size: 15px; font-weight: 600; }
+  .modal-close {
+    width: 28px; height: 28px;
+    border-radius: 6px;
+    color: var(--ink-muted);
+    display: grid; place-items: center;
+  }
+  .modal-close:hover { background: #f0f0f3; }
+  .modal-body { padding: 20px; overflow-y: auto; }
+  .modal-foot {
+    padding: 12px 20px;
+    border-top: 1px solid var(--border);
+    display: flex; justify-content: flex-end; gap: 8px;
+    background: #fafafa;
+  }
+  .format-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .format-card {
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    text-align: center; cursor: pointer;
+  }
+  .format-card.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .format-card .fmt-name { font-weight: 600; font-size: 13px; }
+  .format-card .fmt-desc { font-size: 11px; color: var(--ink-muted); margin-top: 2px; }
+
+  /* Progress */
+  .progress-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,.5);
+    display: none;
+    align-items: center; justify-content: center;
+    z-index: 200;
+  }
+  .progress-overlay.show { display: flex; }
+  .progress-card {
+    background: white;
+    padding: 24px 32px;
+    border-radius: 12px;
+    text-align: center;
+    min-width: 280px;
+  }
+  .progress-text { font-size: 13px; margin-bottom: 12px; }
+  .progress-bar {
+    height: 6px; background: #f0f0f3;
+    border-radius: 3px; overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%; background: var(--accent);
+    width: 0%; transition: width .2s;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 80px; left: 50%; transform: translateX(-50%);
+    background: rgba(28,28,30,.92);
+    color: white;
+    padding: 10px 18px;
+    border-radius: 8px;
+    font-size: 13px;
+    z-index: 300;
+    opacity: 0;
+    transition: opacity .2s, transform .2s;
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(-4px); }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb { background: #d1d1d6; border-radius: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+
+  /* Sub-info text */
+  .sub-info {
+    font-size: 11px; color: var(--ink-faint);
+    margin-top: 4px;
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- Header -->
+  <header class="header">
+    <div class="brand">
+      <div class="brand-mark">👑</div>
+      <span>水印大王</span>
+    </div>
+    <div class="header-spacer"></div>
+    <button class="header-action" id="btnLocate">📍 重新获取位置</button>
+    <button class="header-action" id="btnRefresh">🔄 刷新时间</button>
+    <button class="header-action primary" id="btnHelp">使用帮助</button>
+  </header>
+
+  <!-- Left: 地点预设库 -->
+  <aside class="left">
+    <div class="panel-head">
+      <div class="panel-title">
+        地点预设库
+        <small id="locLibCount">支持标签分类 · 0 个地点</small>
+      </div>
+    </div>
+    <div class="panel-body">
+      <input class="loc-lib-search" id="locSearch" placeholder="🔍 搜索地点名称...">
+
+      <div class="tag-area" id="tagArea">
+        <div class="tag-area-header">
+          <span class="label">🏷 标签分类</span>
+          <span class="tag-manage-btn" id="tagManageBtn">管理</span>
+        </div>
+        <div class="tag-grid" id="tagTabs"></div>
+      </div>
+
+      <div class="loc-toolbar">
+        <span class="title">📍 地点列表</span>
+        <span class="add-toggle" id="addToggleBtn">+ 添加地点</span>
+      </div>
+
+      <ul class="loc-list" id="locList"></ul>
+
+      <div class="add-loc-form" id="addLocForm" style="display:none">
+        <div class="form-row">
+          <label class="form-label">地点名称</label>
+          <input type="text" id="newLocName" placeholder="如：张江高科办公室">
+        </div>
+        <div class="form-row">
+          <label class="form-label">标签分类</label>
+          <select id="newLocTag">
+            <option value="公司">🏢 公司</option>
+            <option value="客户">🤝 客户</option>
+            <option value="工地">🏗 工地</option>
+            <option value="家">🏠 家</option>
+            <option value="其他">📌 其他</option>
+            <option value="__new__">➕ 新建标签...</option>
+          </select>
+        </div>
+        <div class="form-row" id="newTagRow" style="display:none">
+          <label class="form-label">新标签名</label>
+          <input type="text" id="newTagName" placeholder="如：出差">
+        </div>
+        <div class="form-actions">
+          <button class="btn-secondary-mini" id="cancelAddBtn">取消</button>
+          <button class="btn-primary-mini" id="confirmAddBtn">添加</button>
+        </div>
+      </div>
+
+      <div style="margin-top: 16px;">
+        <div class="loc-toolbar">
+          <span class="title">👁 实时预览</span>
+        </div>
+        <div class="preview-card" id="livePreviewCard" style="margin-bottom:0">
+          <div class="big-time" id="liveBigTime">--:--</div>
+          <div class="small-line">
+            <span id="liveDate">----.--.--</span>
+            <span id="liveWeekday">----</span>
+            <span class="pin">📍</span>
+            <span id="liveLocation">未选择地点</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="main">
+    <div class="thumb-strip">
+      <span class="thumb-strip-label" id="thumbLabel">尚未添加图片</span>
+      <div class="thumb-list" id="thumbList">
+        <div class="thumb-add" id="thumbAdd" title="添加图片">＋</div>
+        <input type="file" id="fileInput" accept="image/*" multiple style="display:none">
+      </div>
+    </div>
+    <div class="preview" id="preview">
+      <div class="preview-empty" id="previewEmpty">
+        <div class="preview-empty-icon">🖼️</div>
+        <div class="preview-empty-text">拖拽图片到此处，或点击 ＋ 添加</div>
+        <div class="preview-empty-hint">支持 JPG / PNG / WebP，单次最多 50 张</div>
+      </div>
+      <canvas id="previewCanvas" style="display:none"></canvas>
+      <div class="preview-info" id="previewInfo" style="display:none"></div>
+      <div class="preview-hint" id="previewHint" style="display:none">💡 拖动水印调整位置</div>
+      <div class="preview-toolbar" id="previewToolbar" style="display:none">
+        <button class="preview-tool" id="btnZoomFit">⤢ 适应</button>
+        <button class="preview-tool" id="btnZoom1">⊕ 100%</button>
+        <div style="width:1px;background:rgba(255,255,255,.2);margin:0 4px;"></div>
+        <button class="preview-tool danger" id="btnDeleteCurrent">✕ 删除</button>
+      </div>
+      <div class="drag-hint">松开鼠标上传图片</div>
+    </div>
+  </main>
+
+  <!-- Right: Properties -->
+  <aside class="right">
+    <div class="prop-section">
+      <h3><span>位置</span><span class="hint">点击定位或拖动</span></h3>
+      <div class="position-grid" id="positionGrid" style="margin-bottom: 12px;">
+        <div class="pos-cell" data-pos="tl"></div>
+        <div class="pos-cell" data-pos="tc"></div>
+        <div class="pos-cell" data-pos="tr"></div>
+        <div class="pos-cell" data-pos="ml"></div>
+        <div class="pos-cell" data-pos="mc"></div>
+        <div class="pos-cell" data-pos="mr"></div>
+        <div class="pos-cell" data-pos="bl"></div>
+        <div class="pos-cell active" data-pos="bc"></div>
+        <div class="pos-cell" data-pos="br"></div>
+      </div>
+      <div class="prop-row">
+        <div class="prop-label"><span>水平边距</span><span class="val" id="marginXVal">24 px</span></div>
+        <input type="range" id="marginX" min="0" max="200" value="24">
+      </div>
+      <div class="prop-row">
+        <div class="prop-label"><span>垂直边距</span><span class="val" id="marginYVal">24 px</span></div>
+        <input type="range" id="marginY" min="0" max="200" value="24">
+      </div>
+      <button class="reset-pos-btn" id="resetPosBtn">重置为预设位置</button>
+    </div>
+
+    <div class="prop-section">
+      <h3>文字外观</h3>
+      <div class="prop-row">
+        <div class="prop-label"><span>时间字号</span><span class="val" id="bigSizeVal">72 px</span></div>
+        <input type="range" id="bigSize" min="24" max="200" value="72">
+      </div>
+      <div class="prop-row">
+        <div class="prop-label"><span>副信息字号</span><span class="val" id="smallSizeVal">22 px</span></div>
+        <input type="range" id="smallSize" min="10" max="60" value="22">
+      </div>
+      <div class="prop-row">
+        <div class="prop-label"><span>整体透明度</span><span class="val" id="opacityVal">100%</span></div>
+        <input type="range" id="opacity" min="30" max="100" value="100">
+      </div>
+      <div class="prop-row">
+        <div class="prop-label"><span>文字颜色</span></div>
+        <div class="color-row" id="textColorRow">
+          <div class="color-swatch active" style="background:#ffffff" data-color="#ffffff"></div>
+          <div class="color-swatch" style="background:#000000" data-color="#000000"></div>
+          <div class="color-swatch" style="background:#fef3c7" data-color="#fef3c7"></div>
+          <div class="color-swatch" style="background:#fde68a" data-color="#fde68a"></div>
+        </div>
+      </div>
+      <div class="prop-row">
+        <div class="toggle-row" style="padding:0">
+          <div class="row-left"><span>文字阴影（增强对比）</span></div>
+          <div class="row-right"><div class="toggle on" id="shadowToggle"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="prop-section">
+      <h3>
+        <span>地点</span>
+        <span class="hint" id="locStatusTag">未定位</span>
+      </h3>
+      <div class="prop-row">
+        <div class="prop-label"><span>手动输入（覆盖定位）</span></div>
+        <input class="prop-input" id="locationManual" placeholder="留空则使用定位结果">
+      </div>
+      <div class="sub-info" id="locationStatus">📍 尚未定位，点击右上"📍重新获取位置"</div>
+    </div>
+
+    <div class="prop-section">
+      <h3>日期 / 时间</h3>
+      <div class="prop-row">
+        <div class="prop-label"><span>日期格式</span></div>
+        <select class="prop-select" id="dateFormat">
+          <option value="YYYY.MM.DD">2026.06.20</option>
+          <option value="YYYY-MM-DD">2026-06-20</option>
+          <option value="YYYY/MM/DD">2026/06/20</option>
+          <option value="YYYY年MM月DD日">2026年06月20日</option>
+        </select>
+      </div>
+      <div class="prop-row">
+        <div class="prop-label"><span>时间格式</span></div>
+        <select class="prop-select" id="timeFormat">
+          <option value="HH:mm">14:32</option>
+          <option value="HH:mm:ss">14:32:18</option>
+          <option value="HH时mm分">14时32分</option>
+        </select>
+      </div>
+      <div class="prop-row">
+        <div class="toggle-row" style="padding:0">
+          <div class="row-left"><span>实时刷新时间</span></div>
+          <div class="row-right"><div class="toggle on" id="realtimeTime"></div></div>
+        </div>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="footer-info" id="footerInfo">
+      共 <strong>0</strong> 张图片 · 等待上传
+    </div>
+    <div class="footer-spacer"></div>
+    <button class="footer-btn" id="btnClear">清空全部</button>
+    <button class="footer-btn primary" id="btnExport" disabled>导出 →</button>
+  </footer>
+
+</div>
+
+<!-- Export Modal -->
+<div class="modal-backdrop" id="exportModal">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title">导出图片</div>
+      <button class="modal-close" id="modalClose">✕</button>
+    </div>
+    <div class="modal-body">
+      <h3 style="font-size:13px; margin-bottom:10px; color: var(--ink-muted); text-transform: uppercase; letter-spacing: .04em;">输出格式</h3>
+      <div class="format-grid">
+        <div class="format-card active" data-fmt="image/jpeg">
+          <div class="fmt-name">JPG</div>
+          <div class="fmt-desc">体积小 · 适合照片</div>
+        </div>
+        <div class="format-card" data-fmt="image/png">
+          <div class="fmt-name">PNG</div>
+          <div class="fmt-desc">无损 · 透明支持</div>
+        </div>
+        <div class="format-card" data-fmt="image/webp">
+          <div class="fmt-name">WebP</div>
+          <div class="fmt-desc">更小 · 现代浏览器</div>
+        </div>
+      </div>
+      <div class="prop-row" id="qualityRow">
+        <div class="prop-label"><span>图片质量</span><span class="val" id="qualityVal">90%</span></div>
+        <input type="range" id="exportQuality" min="50" max="100" value="90">
+      </div>
+      <div class="prop-row">
+        <div class="prop-label"><span>输出尺寸</span></div>
+        <select class="prop-select" id="exportSize">
+          <option value="original">保持原图尺寸</option>
+          <option value="1920">长边 1920</option>
+          <option value="1280">长边 1280</option>
+          <option value="800">长边 800</option>
+        </select>
+      </div>
+      <div class="prop-row">
+        <div class="prop-label"><span>文件命名</span></div>
+        <select class="prop-select" id="exportNaming">
+          <option value="wm">原文件名 + _wm</option>
+          <option value="dt">日期_原文件名</option>
+          <option value="original">保持原文件名</option>
+        </select>
+      </div>
+      <div class="prop-row">
+        <div class="prop-label"><span>输出方式</span></div>
+        <select class="prop-select" id="exportMode">
+          <option value="zip">打包 ZIP 下载</option>
+          <option value="single">逐张下载</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="footer-btn" id="modalCancel">取消</button>
+      <button class="footer-btn primary" id="modalConfirm">开始导出</button>
+    </div>
+  </div>
+</div>
+
+<div class="progress-overlay" id="progressOverlay">
+  <div class="progress-card">
+    <div class="progress-text" id="progressText">准备导出...</div>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+
+<script>
+/* ============================================================
+ *  水印大王 — 核心逻辑
+ * ============================================================ */
+
+const $ = sel => document.querySelector(sel);
+const $$ = sel => document.querySelectorAll(sel);
+
+function showToast(msg, duration = 2000) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), duration);
+}
+
+function pad(n) { return String(n).padStart(2, '0'); }
+
+function formatDate(d, fmt) {
+  const Y = d.getFullYear();
+  const M = pad(d.getMonth() + 1);
+  const D = pad(d.getDate());
+  return fmt.replace('YYYY', Y).replace('MM', M).replace('DD', D);
+}
+
+function formatTime(d, fmt) {
+  const h = d.getHours();
+  const m = pad(d.getMinutes());
+  const s = pad(d.getSeconds());
+  if (fmt === 'HH:mm') return `${pad(h)}:${m}`;
+  if (fmt === 'HH:mm:ss') return `${pad(h)}:${m}:${s}`;
+  if (fmt === 'HH时mm分') return `${pad(h)}时${m}分`;
+  return `${pad(h)}:${m}`;
+}
+
+function getWeekdayCN(d) {
+  const days = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+  return days[d.getDay()];
+}
+
+/* ============================================================
+ *  状态
+ * ============================================================ */
+const state = {
+  images: [],
+  currentIndex: -1,
+  watermark: {
+    position: 'bc',        // tl/tc/tr/ml/mc/mr/bl/bc/br
+    marginX: 24,
+    marginY: 24,
+    customX: null,         // 拖拽后存储，null 表示用 position
+    customY: null,
+    bigSize: 72,           // 时间字号
+    smallSize: 22,         // 副信息字号
+    opacity: 1.0,
+    textColor: '#ffffff',
+    shadow: true,
+    locationManual: '',
+    locationAuto: '',
+    dateFormat: 'YYYY.MM.DD',
+    timeFormat: 'HH:mm',
+    realtimeTime: true,
+    currentDate: new Date(),
+  },
+  // 地点预设库
+  locationLib: {
+    items: [],             // [{ id, name, tag }]
+    tags: [],              // ['公司', '客户', ...]
+    activeTag: '__all__',
+    searchQuery: '',
+    selectedId: null,      // 当前选中的地点 id
+  },
+  drag: {
+    active: false,
+    offsetX: 0,            // 鼠标相对水印左上角的偏移
+    offsetY: 0,
+  },
+};
+
+let imageIdCounter = 0;
+let realtimeTimer = null;
+let locIdCounter = 0;
+const LOC_STORAGE_KEY = 'watermark_app_locations_v1';
+
+/* ============================================================
+ *  地点预设库
+ * ============================================================ */
+function loadLocationLib() {
+  try {
+    const saved = localStorage.getItem(LOC_STORAGE_KEY);
+    if (saved) {
+      const data = JSON.parse(saved);
+      state.locationLib.items = data.items || [];
+      state.locationLib.tags = data.tags || [];
+      locIdCounter = data.counter || 0;
+    }
+  } catch (e) {
+    console.warn('加载地点库失败', e);
+  }
+
+  // 首次默认数据
+  if (state.locationLib.items.length === 0) {
+    state.locationLib.tags = ['公司', '客户', '工地', '家', '其他'];
+    const defaults = [
+      { name: '上海办公室', tag: '公司' },
+      { name: '北京分公司', tag: '公司' },
+      { name: '张江高科地铁站', tag: '客户' },
+      { name: '某项目工地', tag: '工地' },
+    ];
+    defaults.forEach(d => {
+      state.locationLib.items.push({
+        id: ++locIdCounter,
+        name: d.name,
+        tag: d.tag,
+      });
+    });
+    saveLocationLib();
+  }
+}
+
+function saveLocationLib() {
+  try {
+    localStorage.setItem(LOC_STORAGE_KEY, JSON.stringify({
+      items: state.locationLib.items,
+      tags: state.locationLib.tags,
+      counter: locIdCounter,
+    }));
+  } catch (e) {
+    console.warn('保存地点库失败', e);
+  }
+}
+
+function renderLocationLib() {
+  const lib = state.locationLib;
+  $('#locLibCount').textContent = `支持标签分类 · ${lib.items.length} 个地点`;
+
+  // 渲染标签栏（两列网格）
+  const tagsEl = $('#tagTabs');
+  const tagArea = $('#tagArea');
+  tagsEl.innerHTML = '';
+
+  const renderTab = (tag, label, count, isAll = false) => {
+    const tab = document.createElement('div');
+    tab.className = 'tag-tab' + (lib.activeTag === tag ? ' active' : '');
+    tab.dataset.tag = tag;
+    tab.innerHTML = `
+      <span class="tag-name">${escapeHtml(label)}</span>
+      <span class="tag-count">${count}</span>
+      ${!isAll ? '<span class="tag-del" title="删除该标签">✕</span>' : ''}
+    `;
+    // 点击 = 切换
+    tab.querySelector('.tag-name').onclick = () => {
+      if (tagArea.classList.contains('manage-mode')) return;
+      lib.activeTag = tag;
+      renderLocationLib();
+    };
+    tab.querySelector('.tag-count').onclick = () => {
+      if (tagArea.classList.contains('manage-mode')) return;
+      lib.activeTag = tag;
+      renderLocationLib();
+    };
+    // 删除按钮 = 删除 tag
+    const delBtn = tab.querySelector('.tag-del');
+    if (delBtn) {
+      delBtn.onclick = (e) => {
+        e.stopPropagation();
+        deleteTag(tag);
+      };
+    }
+    tagsEl.appendChild(tab);
+  };
+
+  renderTab('__all__', '全部', lib.items.length, true);
+  if (lib.tags.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'tag-tab-empty';
+    empty.textContent = '暂无标签，添加地点时创建';
+    tagsEl.appendChild(empty);
+  } else {
+    lib.tags.forEach(tag => {
+      const count = lib.items.filter(it => it.tag === tag).length;
+      renderTab(tag, tag, count);
+    });
+  }
+
+  // 渲染地点列表
+  const listEl = $('#locList');
+  listEl.innerHTML = '';
+  let filtered = lib.items;
+  if (lib.activeTag !== '__all__') {
+    filtered = filtered.filter(it => it.tag === lib.activeTag);
+  }
+  if (lib.searchQuery) {
+    const q = lib.searchQuery.toLowerCase();
+    filtered = filtered.filter(it => it.name.toLowerCase().includes(q));
+  }
+
+  if (filtered.length === 0) {
+    listEl.innerHTML = '<li class="loc-empty">暂无地点，点击"+ 添加地点"创建</li>';
+    return;
+  }
+
+  filtered.forEach(item => {
+    const li = document.createElement('li');
+    li.className = 'loc-item' + (lib.selectedId === item.id ? ' selected' : '');
+    li.innerHTML = `
+      <span class="pin-ico">📍</span>
+      <span class="loc-text">${escapeHtml(item.name)}</span>
+      <span class="loc-del" title="删除">✕</span>
+    `;
+    li.querySelector('.loc-text').onclick = () => selectLocation(item);
+    li.querySelector('.loc-text').ondblclick = () => selectLocation(item);
+    li.querySelector('.loc-del').onclick = (e) => {
+      e.stopPropagation();
+      deleteLocation(item.id);
+    };
+    listEl.appendChild(li);
+  });
+}
+
+function deleteTag(tagName) {
+  const lib = state.locationLib;
+  const count = lib.items.filter(it => it.tag === tagName).length;
+
+  let msg;
+  if (count > 0) {
+    msg = `标签"${tagName}"下还有 ${count} 个地点。\n\n确定删除吗？\n• 选"确定"：删除标签，地点保留并自动归到"其他"\n• 选"取消"：保留标签`;
+  } else {
+    msg = `确定删除空标签"${tagName}"？`;
+  }
+
+  if (!confirm(msg)) return;
+
+  // 处理该 tag 下的地点
+  if (count > 0) {
+    // 确保 "其他" tag 存在
+    if (!lib.tags.includes('其他')) {
+      lib.tags.push('其他');
+    }
+    lib.items.forEach(it => {
+      if (it.tag === tagName) it.tag = '其他';
+    });
+  }
+  lib.tags = lib.tags.filter(t => t !== tagName);
+
+  // 如果删的是当前选中的 tag，切换到全部
+  if (lib.activeTag === tagName) {
+    lib.activeTag = '__all__';
+  }
+
+  saveLocationLib();
+  renderLocationLib();
+  showToast(count > 0
+    ? `已删除标签，${count} 个地点归到"其他"`
+    : `已删除标签"${tagName}"`);
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function selectLocation(item) {
+  const lib = state.locationLib;
+  lib.selectedId = item.id;
+  // 写入水印的手动地点
+  state.watermark.locationManual = item.name;
+  $('#locationManual').value = item.name;
+  renderLocationLib();
+  renderPreview();
+  updateLivePreview();
+  showToast(`✓ 已选地点: ${item.name}`);
+}
+
+function deleteLocation(id) {
+  const lib = state.locationLib;
+  const item = lib.items.find(x => x.id === id);
+  if (!item) return;
+  if (!confirm(`删除地点"${item.name}"？`)) return;
+  lib.items = lib.items.filter(x => x.id !== id);
+  if (lib.selectedId === id) {
+    lib.selectedId = null;
+    state.watermark.locationManual = '';
+    $('#locationManual').value = '';
+    renderPreview();
+    updateLivePreview();
+  }
+  saveLocationLib();
+  renderLocationLib();
+  showToast('已删除');
+}
+
+function setupLocationLib() {
+  // 搜索
+  $('#locSearch').oninput = (e) => {
+    state.locationLib.searchQuery = e.target.value.trim();
+    renderLocationLib();
+  };
+
+  // 标签"管理"模式切换
+  $('#tagManageBtn').onclick = () => {
+    const tagArea = $('#tagArea');
+    const btn = $('#tagManageBtn');
+    const isManage = tagArea.classList.toggle('manage-mode');
+    btn.classList.toggle('active', isManage);
+    btn.textContent = isManage ? '完成' : '管理';
+  };
+
+  // 添加表单
+  $('#addToggleBtn').onclick = () => {
+    $('#addLocForm').style.display = 'block';
+    $('#newLocName').focus();
+  };
+  $('#cancelAddBtn').onclick = () => {
+    $('#addLocForm').style.display = 'none';
+    $('#newLocName').value = '';
+    $('#newTagRow').style.display = 'none';
+  };
+  $('#newLocTag').onchange = (e) => {
+    $('#newTagRow').style.display = (e.target.value === '__new__') ? 'block' : 'none';
+  };
+  $('#confirmAddBtn').onclick = () => {
+    const name = $('#newLocName').value.trim();
+    if (!name) { showToast('请输入地点名称'); return; }
+
+    let tag = $('#newLocTag').value;
+    if (tag === '__new__') {
+      const newTag = $('#newTagName').value.trim();
+      if (!newTag) { showToast('请输入标签名'); return; }
+      if (!state.locationLib.tags.includes(newTag)) {
+        state.locationLib.tags.push(newTag);
+      }
+      tag = newTag;
+    }
+
+    state.locationLib.items.push({
+      id: ++locIdCounter,
+      name,
+      tag,
+    });
+    saveLocationLib();
+    renderLocationLib();
+
+    // 重置表单
+    $('#addLocForm').style.display = 'none';
+    $('#newLocName').value = '';
+    $('#newTagName').value = '';
+    $('#newTagRow').style.display = 'none';
+    $('#newLocTag').value = '公司';
+    showToast(`✓ 已添加: ${name}（${tag}）`);
+  };
+}
+
+/* ============================================================
+ *  浏览器定位
+ * ============================================================ */
+function tryGeolocation() {
+  if (!navigator.geolocation) {
+    $('#locationStatus').textContent = '⚠ 浏览器不支持定位';
+    $('#locStatusTag').textContent = '不支持';
+    return;
+  }
+  $('#locationStatus').textContent = '📍 正在定位...';
+  $('#locStatusTag').textContent = '定位中';
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const { latitude, longitude } = pos.coords;
+      fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&accept-language=zh-CN`)
+        .then(r => r.json())
+        .then(data => {
+          const a = data.address || {};
+          const city = a.city || a.province || a.state || '';
+          const district = a.district || a.county || '';
+          const suburb = a.suburb || a.town || a.village || '';
+          const road = a.road || '';
+          const poi = a.attraction || a.shop || a.amenity || '';
+          const full = [city, district, suburb, road].filter(Boolean).join('·');
+          const poiFull = poi ? `${poi}（${full}）` : full;
+          state.watermark.locationAuto = poiFull || `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`;
+          $('#locationStatus').textContent = `📍 已定位: ${state.watermark.locationAuto}`;
+          $('#locStatusTag').textContent = '已定位';
+          renderPreview();
+          updateLivePreview();
+        })
+        .catch(() => {
+          state.watermark.locationAuto = `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`;
+          $('#locationStatus').textContent = `📍 定位成功（无地名）: ${state.watermark.locationAuto}`;
+          $('#locStatusTag').textContent = '已定位';
+          renderPreview();
+          updateLivePreview();
+        });
+    },
+    (err) => {
+      const msg = err.code === 1 ? '用户拒绝定位' : '定位失败';
+      $('#locationStatus').textContent = `⚠ ${msg}，请手动输入`;
+      $('#locStatusTag').textContent = '未定位';
+    },
+    { timeout: 8000, maximumAge: 60000 }
+  );
+}
+
+/* ============================================================
+ *  实时时间
+ * ============================================================ */
+function startRealtimeTimer() {
+  if (realtimeTimer) clearInterval(realtimeTimer);
+  realtimeTimer = setInterval(() => {
+    state.watermark.currentDate = new Date();
+    if (state.currentIndex !== -1) renderPreview();
+    updateLivePreview();
+  }, 30000);
+}
+
+function updateLivePreview() {
+  const w = state.watermark;
+  const now = w.currentDate;
+  $('#liveBigTime').textContent = formatTime(now, w.timeFormat);
+  $('#liveDate').textContent = formatDate(now, w.dateFormat);
+  $('#liveWeekday').textContent = getWeekdayCN(now);
+  const loc = w.locationManual || w.locationAuto;
+  $('#liveLocation').textContent = loc || '未选择地点';
+}
+
+/* ============================================================
+ *  图片上传
+ * ============================================================ */
+function setupFileUpload() {
+  const input = $('#fileInput');
+  $('#thumbAdd').onclick = () => input.click();
+
+  input.onchange = (e) => {
+    handleFiles(e.target.files);
+    input.value = '';
+  };
+
+  const preview = $('#preview');
+  preview.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    preview.classList.add('drag-over');
+  });
+  preview.addEventListener('dragleave', () => preview.classList.remove('drag-over'));
+  preview.addEventListener('drop', (e) => {
+    e.preventDefault();
+    preview.classList.remove('drag-over');
+    if (e.dataTransfer.files.length > 0) handleFiles(e.dataTransfer.files);
+  });
+}
+
+function handleFiles(fileList) {
+  const files = Array.from(fileList).filter(f => f.type.startsWith('image/'));
+  if (files.length === 0) { showToast('请选择图片文件'); return; }
+  if (state.images.length + files.length > 50) { showToast('最多支持 50 张'); return; }
+
+  files.forEach(file => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        state.images.push({
+          id: ++imageIdCounter,
+          file, name: file.name, dataUrl: e.target.result,
+          image: img, width: img.width, height: img.height,
+        });
+        if (state.currentIndex === -1) state.currentIndex = 0;
+        renderThumbnails();
+        renderPreview();
+        updateFooter();
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function renderThumbnails() {
+  const list = $('#thumbList');
+  const addBtn = $('#thumbAdd');
+  Array.from(list.children).forEach(c => { if (c !== addBtn) c.remove(); });
+
+  state.images.forEach((img, idx) => {
+    const t = document.createElement('div');
+    t.className = 'thumb' + (idx === state.currentIndex ? ' active' : '');
+    t.style.backgroundImage = `url(${img.dataUrl})`;
+    t.title = img.name;
+    t.innerHTML = `<div class="thumb-del">✕</div>`;
+    t.onclick = (e) => {
+      if (e.target.classList.contains('thumb-del')) {
+        state.images.splice(idx, 1);
+        if (state.images.length === 0) state.currentIndex = -1;
+        else if (state.currentIndex >= state.images.length) state.currentIndex = state.images.length - 1;
+      } else {
+        state.currentIndex = idx;
+      }
+      renderThumbnails();
+      renderPreview();
+      updateFooter();
+    };
+    list.insertBefore(t, addBtn);
+  });
+
+  $('#thumbLabel').textContent = state.images.length === 0
+    ? '尚未添加图片' : `已添加 ${state.images.length} 张`;
+}
+
+function updateFooter() {
+  $('#footerInfo').innerHTML = state.images.length === 0
+    ? '共 <strong>0</strong> 张图片 · 等待上传'
+    : `共 <strong>${state.images.length}</strong> 张图片 · 当前第 <strong>${state.currentIndex + 1}</strong> 张`;
+  $('#btnExport').disabled = state.images.length === 0;
+}
+
+/* ============================================================
+ *  水印绘制 — 严格按截图格式
+ * ============================================================ */
+function renderPreview() {
+  const canvas = $('#previewCanvas');
+  const empty = $('#previewEmpty');
+  const toolbar = $('#previewToolbar');
+  const info = $('#previewInfo');
+  const hint = $('#previewHint');
+
+  if (state.currentIndex === -1) {
+    canvas.style.display = 'none';
+    empty.style.display = 'block';
+    toolbar.style.display = 'none';
+    info.style.display = 'none';
+    hint.style.display = 'none';
+    return;
+  }
+
+  empty.style.display = 'none';
+  canvas.style.display = 'block';
+  toolbar.style.display = 'flex';
+  info.style.display = 'block';
+  hint.style.display = 'block';
+
+  const imgData = state.images[state.currentIndex];
+  const maxW = $('#preview').clientWidth * 0.8;
+  const maxH = $('#preview').clientHeight * 0.8;
+  const ratio = imgData.width / imgData.height;
+  let dispW = imgData.width;
+  let dispH = imgData.height;
+
+  if (dispW > maxW) { dispW = maxW; dispH = dispW / ratio; }
+  if (dispH > maxH) { dispH = maxH; dispW = dispH * ratio; }
+
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = dispW * dpr;
+  canvas.height = dispH * dpr;
+  canvas.style.width = dispW + 'px';
+  canvas.style.height = dispH + 'px';
+
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, dispW, dispH);
+  ctx.drawImage(imgData.image, 0, 0, dispW, dispH);
+
+  drawWatermark(ctx, dispW, dispH);
+
+  info.textContent = `${imgData.name} · ${imgData.width} × ${imgData.height}`;
+}
+
+function drawWatermark(ctx, W, H) {
+  const w = state.watermark;
+  const now = w.currentDate;
+  const fontFamily = 'PingFang SC, Microsoft YaHei, sans-serif';
+
+  const bigSize = w.bigSize;
+  const smallSize = w.smallSize;
+  const timeText = formatTime(now, w.timeFormat);
+  const dateText = formatDate(now, w.dateFormat);
+  const weekdayText = getWeekdayCN(now);
+  const locText = w.locationManual || w.locationAuto || '未获取位置';
+
+  ctx.save();
+
+  // 第一行（时间）测量
+  ctx.font = `300 ${bigSize}px ${fontFamily}`;
+  ctx.textBaseline = 'alphabetic';
+  const bigW = ctx.measureText(timeText).width;
+
+  // 第二行（日期+星期+地点）测量
+  ctx.font = `400 ${smallSize}px ${fontFamily}`;
+  const pad = '   ';  // 间距
+  const sep1 = '   ';  // 日期与星期
+  const sep2 = '   ';  // 星期与📍
+  const smallText = `${dateText}${sep1}${weekdayText}${sep2}📍  ${locText}`;
+  const smallW = ctx.measureText(smallText).width;
+
+  // 行间距
+  const lineGap = bigSize * 0.6;
+  const blockW = Math.max(bigW, smallW);
+  const blockH = bigSize + lineGap + smallSize * 1.2;
+
+  // 位置
+  let x, y;
+  if (w.customX !== null && w.customY !== null) {
+    // 拖拽后的相对坐标（0~1）
+    x = w.customX * W - blockW / 2;
+    y = w.customY * H - blockH / 2;
+    // 边界保护
+    if (x < 0) x = 0;
+    if (y < 0) y = 0;
+    if (x + blockW > W) x = W - blockW;
+    if (y + blockH > H) y = H - blockH;
+  } else {
+    const mx = w.marginX;
+    const my = w.marginY;
+    switch (w.position) {
+      case 'tl': x = mx; y = my; break;
+      case 'tc': x = (W - blockW) / 2; y = my; break;
+      case 'tr': x = W - blockW - mx; y = my; break;
+      case 'ml': x = mx; y = (H - blockH) / 2; break;
+      case 'mc': x = (W - blockW) / 2; y = (H - blockH) / 2; break;
+      case 'mr': x = W - blockW - mx; y = (H - blockH) / 2; break;
+      case 'bl': x = mx; y = H - blockH - my; break;
+      case 'bc': x = (W - blockW) / 2; y = H - blockH - my; break;
+      case 'br': x = W - blockW - mx; y = H - blockH - my; break;
+      default: x = (W - blockW) / 2; y = H - blockH - my;
+    }
+  }
+
+  ctx.globalAlpha = w.opacity;
+  ctx.fillStyle = w.textColor;
+  ctx.textAlign = 'center';
+
+  // 阴影
+  if (w.shadow) {
+    ctx.shadowColor = 'rgba(0,0,0,0.65)';
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetX = 2;
+    ctx.shadowOffsetY = 2;
+  }
+
+  const centerX = x + blockW / 2;
+
+  // 第一行：时间
+  ctx.font = `300 ${bigSize}px ${fontFamily}`;
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText(timeText, centerX, y + bigSize);
+
+  // 第二行：日期 星期 📍 地点
+  ctx.font = `400 ${smallSize}px ${fontFamily}`;
+  ctx.fillText(smallText, centerX, y + bigSize + lineGap + smallSize);
+
+  ctx.restore();
+
+  // 缓存水印位置用于拖拽检测
+  state.watermark._renderedBlock = { x, y, w: blockW, h: blockH };
+}
+
+/* ============================================================
+ *  拖拽水印
+ * ============================================================ */
+function setupDrag() {
+  const canvas = $('#previewCanvas');
+
+  canvas.addEventListener('mousedown', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const cx = e.clientX - rect.left;
+    const cy = e.clientY - rect.top;
+
+    const block = state.watermark._renderedBlock;
+    if (!block) return;
+
+    // 判断是否点在水印块内（允许一定容差）
+    const inBlock = cx >= block.x - 10 && cx <= block.x + block.w + 10
+                 && cy >= block.y - 10 && cy <= block.y + block.h + 10;
+
+    if (!inBlock) return;
+
+    state.drag.active = true;
+    canvas.classList.add('dragging');
+
+    // 计算点击点相对水印中心的偏移（用 0~1 比例存储）
+    state.drag.startRelX = cx / rect.width;
+    state.drag.startRelY = cy / rect.height;
+    state.drag.startBlockRelX = state.watermark.customX !== null
+      ? state.watermark.customX
+      : (block.x + block.w / 2) / rect.width;
+    state.drag.startBlockRelY = state.watermark.customY !== null
+      ? state.watermark.customY
+      : (block.y + block.h / 2) / rect.height;
+  });
+
+  document.addEventListener('mousemove', (e) => {
+    if (!state.drag.active) return;
+    const rect = canvas.getBoundingClientRect();
+    const cx = e.clientX - rect.left;
+    const cy = e.clientY - rect.top;
+
+    const dx = (cx / rect.width) - state.drag.startRelX;
+    const dy = (cy / rect.height) - state.drag.startRelY;
+
+    let newX = state.drag.startBlockRelX + dx;
+    let newY = state.drag.startBlockRelY + dy;
+
+    // 限制在 0~1 内
+    newX = Math.max(0.05, Math.min(0.95, newX));
+    newY = Math.max(0.05, Math.min(0.95, newY));
+
+    state.watermark.customX = newX;
+    state.watermark.customY = newY;
+    renderPreview();
+  });
+
+  document.addEventListener('mouseup', () => {
+    if (state.drag.active) {
+      state.drag.active = false;
+      canvas.classList.remove('dragging');
+    }
+  });
+}
+
+/* ============================================================
+ *  属性面板
+ * ============================================================ */
+function syncPropertyPanel() {
+  const w = state.watermark;
+
+  $$('#positionGrid .pos-cell').forEach(c => {
+    c.classList.toggle('active', c.dataset.pos === w.position);
+  });
+  $('#marginX').value = w.marginX;
+  $('#marginXVal').textContent = `${w.marginX} px`;
+  $('#marginY').value = w.marginY;
+  $('#marginYVal').textContent = `${w.marginY} px`;
+
+  $('#bigSize').value = w.bigSize;
+  $('#bigSizeVal').textContent = `${w.bigSize} px`;
+  $('#smallSize').value = w.smallSize;
+  $('#smallSizeVal').textContent = `${w.smallSize} px`;
+  $('#opacity').value = Math.round(w.opacity * 100);
+  $('#opacityVal').textContent = `${Math.round(w.opacity * 100)}%`;
+
+  $$('#textColorRow .color-swatch').forEach(s => {
+    s.classList.toggle('active', s.dataset.color === w.textColor);
+  });
+  $('#shadowToggle').classList.toggle('on', w.shadow);
+
+  $('#locationManual').value = w.locationManual;
+  $('#dateFormat').value = w.dateFormat;
+  $('#timeFormat').value = w.timeFormat;
+  $('#realtimeTime').classList.toggle('on', w.realtimeTime);
+}
+
+function setupPropertyBindings() {
+  // 位置
+  $$('#positionGrid .pos-cell').forEach(c => {
+    c.onclick = () => {
+      state.watermark.position = c.dataset.pos;
+      state.watermark.customX = null;
+      state.watermark.customY = null;
+      syncPropertyPanel();
+      renderPreview();
+    };
+  });
+
+  $('#marginX').oninput = (e) => {
+    state.watermark.marginX = +e.target.value;
+    state.watermark.customX = null;
+    state.watermark.customY = null;
+    $('#marginXVal').textContent = `${state.watermark.marginX} px`;
+    renderPreview();
+  };
+  $('#marginY').oninput = (e) => {
+    state.watermark.marginY = +e.target.value;
+    state.watermark.customX = null;
+    state.watermark.customY = null;
+    $('#marginYVal').textContent = `${state.watermark.marginY} px`;
+    renderPreview();
+  };
+
+  $('#resetPosBtn').onclick = () => {
+    state.watermark.customX = null;
+    state.watermark.customY = null;
+    renderPreview();
+    showToast('位置已重置');
+  };
+
+  // 外观
+  $('#bigSize').oninput = (e) => {
+    state.watermark.bigSize = +e.target.value;
+    $('#bigSizeVal').textContent = `${state.watermark.bigSize} px`;
+    renderPreview();
+  };
+  $('#smallSize').oninput = (e) => {
+    state.watermark.smallSize = +e.target.value;
+    $('#smallSizeVal').textContent = `${state.watermark.smallSize} px`;
+    renderPreview();
+  };
+  $('#opacity').oninput = (e) => {
+    state.watermark.opacity = (+e.target.value) / 100;
+    $('#opacityVal').textContent = `${e.target.value}%`;
+    renderPreview();
+  };
+  $$('#textColorRow .color-swatch').forEach(s => {
+    s.onclick = () => {
+      state.watermark.textColor = s.dataset.color;
+      $$('#textColorRow .color-swatch').forEach(x => x.classList.remove('active'));
+      s.classList.add('active');
+      renderPreview();
+    };
+  });
+  $('#shadowToggle').onclick = () => {
+    state.watermark.shadow = !state.watermark.shadow;
+    $('#shadowToggle').classList.toggle('on', state.watermark.shadow);
+    renderPreview();
+  };
+
+  // 地点
+  $('#locationManual').oninput = (e) => {
+    state.watermark.locationManual = e.target.value;
+    renderPreview();
+    updateLivePreview();
+  };
+
+  // 日期时间
+  $('#dateFormat').onchange = (e) => {
+    state.watermark.dateFormat = e.target.value;
+    renderPreview();
+    updateLivePreview();
+  };
+  $('#timeFormat').onchange = (e) => {
+    state.watermark.timeFormat = e.target.value;
+    renderPreview();
+    updateLivePreview();
+  };
+  $('#realtimeTime').onclick = () => {
+    state.watermark.realtimeTime = !state.watermark.realtimeTime;
+    $('#realtimeTime').classList.toggle('on', state.watermark.realtimeTime);
+    if (state.watermark.realtimeTime) startRealtimeTimer();
+    else if (realtimeTimer) { clearInterval(realtimeTimer); realtimeTimer = null; }
+  };
+
+  // 顶部按钮
+  $('#btnLocate').onclick = tryGeolocation;
+  $('#btnRefresh').onclick = () => {
+    state.watermark.currentDate = new Date();
+    renderPreview();
+    updateLivePreview();
+    showToast('时间已刷新');
+  };
+  $('#btnHelp').onclick = () => {
+    alert(`水印大王使用说明：
+
+【水印格式】
+• 第一行（特大号）：时间
+• 第二行（小号）：日期 + 星期 + 📍 + 地点
+  示例：2026.06.20   周六   📍  郑州市·国宾中心喜堂
+
+【自动数据】
+• 时间：自动取系统时间（可关）
+• 地点：浏览器定位 + OSM 反查（无需 key）
+
+【调整位置】
+• 点击右侧九宫格定位
+• 或在预览图上直接拖拽水印
+• 调整后点"重置为预设位置"恢复
+
+【地点库】
+• 左侧"管理"按钮进入标签管理模式
+• 支持自定义新标签
+• 删除带地点的标签会自动归到"其他"
+
+【批量处理】
+• 拖拽上传多张图片
+• 一次配置，所有图片自动应用
+• 点"导出"打包成 ZIP
+
+提示：浏览器定位需要用户授权`);
+  };
+
+  $('#btnClear').onclick = () => {
+    if (state.images.length === 0) return;
+    if (confirm(`确定清空全部 ${state.images.length} 张图片？`)) {
+      state.images = [];
+      state.currentIndex = -1;
+      renderThumbnails();
+      renderPreview();
+      updateFooter();
+    }
+  };
+}
+
+/* ============================================================
+ *  工具栏
+ * ============================================================ */
+function setupToolbar() {
+  $('#btnDeleteCurrent').onclick = () => {
+    if (state.currentIndex === -1) return;
+    state.images.splice(state.currentIndex, 1);
+    if (state.images.length === 0) state.currentIndex = -1;
+    else if (state.currentIndex >= state.images.length) state.currentIndex = state.images.length - 1;
+    renderThumbnails();
+    renderPreview();
+    updateFooter();
+  };
+  $('#btnZoomFit').onclick = () => renderPreview();
+  $('#btnZoom1').onclick = () => {
+    const img = state.images[state.currentIndex];
+    if (!img) return;
+    const canvas = $('#previewCanvas');
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = img.width * dpr;
+    canvas.height = img.height * dpr;
+    canvas.style.width = img.width + 'px';
+    canvas.style.height = img.height + 'px';
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+    ctx.drawImage(img.image, 0, 0);
+    drawWatermark(ctx, img.width, img.height);
+    showToast('实际尺寸（可能超出视口）');
+  };
+}
+
+/* ============================================================
+ *  导出
+ * ============================================================ */
+function setupExport() {
+  const modal = $('#exportModal');
+  $('#btnExport').onclick = () => { if (state.images.length > 0) modal.classList.add('show'); };
+  $('#modalClose').onclick = () => modal.classList.remove('show');
+  $('#modalCancel').onclick = () => modal.classList.remove('show');
+  modal.addEventListener('click', (e) => {
+    if (e.target.id === 'exportModal') modal.classList.remove('show');
+  });
+
+  $$('.format-card').forEach(c => {
+    c.onclick = () => {
+      $$('.format-card').forEach(x => x.classList.remove('active'));
+      c.classList.add('active');
+      $('#qualityRow').style.display = (c.dataset.fmt === 'image/png') ? 'none' : 'block';
+    };
+  });
+
+  $('#exportQuality').oninput = (e) => { $('#qualityVal').textContent = `${e.target.value}%`; };
+
+  $('#modalConfirm').onclick = doExport;
+}
+
+async function doExport() {
+  const modal = $('#exportModal');
+  const fmt = $('.format-card.active').dataset.fmt;
+  const ext = fmt.split('/')[1];
+  const quality = +$('#exportQuality').value / 100;
+  const sizeMode = $('#exportSize').value;
+  const namingMode = $('#exportNaming').value;
+  const exportMode = $('#exportMode').value;
+
+  modal.classList.remove('show');
+  const overlay = $('#progressOverlay');
+  overlay.classList.add('show');
+
+  try {
+    if (exportMode === 'zip') {
+      const zip = new JSZip();
+      for (let i = 0; i < state.images.length; i++) {
+        $('#progressText').textContent = `处理 ${i + 1} / ${state.images.length}...`;
+        $('#progressFill').style.width = ((i + 1) / state.images.length * 100) + '%';
+        const blob = await renderImageToBlob(state.images[i], fmt, quality, sizeMode);
+        const name = generateExportName(state.images[i].name, ext, namingMode, i + 1);
+        zip.file(name, blob);
+      }
+      $('#progressText').textContent = '正在打包 ZIP...';
+      const zipBlob = await zip.generateAsync({ type: 'blob' });
+      downloadBlob(zipBlob, `watermarked_${Date.now()}.zip`);
+    } else {
+      for (let i = 0; i < state.images.length; i++) {
+        $('#progressText').textContent = `下载 ${i + 1} / ${state.images.length}...`;
+        $('#progressFill').style.width = ((i + 1) / state.images.length * 100) + '%';
+        const blob = await renderImageToBlob(state.images[i], fmt, quality, sizeMode);
+        const name = generateExportName(state.images[i].name, ext, namingMode, i + 1);
+        downloadBlob(blob, name);
+        await new Promise(r => setTimeout(r, 200));
+      }
+    }
+    $('#progressText').textContent = '✓ 导出完成';
+    setTimeout(() => overlay.classList.remove('show'), 800);
+    showToast(`已导出 ${state.images.length} 张图片`);
+  } catch (err) {
+    console.error(err);
+    $('#progressText').textContent = '✗ 导出失败: ' + err.message;
+    setTimeout(() => overlay.classList.remove('show'), 2000);
+  }
+}
+
+function renderImageToBlob(imgData, mimeType, quality, sizeMode) {
+  return new Promise((resolve, reject) => {
+    let W = imgData.width;
+    let H = imgData.height;
+    if (sizeMode !== 'original') {
+      const maxSide = +sizeMode;
+      if (W >= H && W > maxSide) { H = Math.round(H * maxSide / W); W = maxSide; }
+      else if (H > W && H > maxSide) { W = Math.round(W * maxSide / H); H = maxSide; }
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(imgData.image, 0, 0, W, H);
+    drawWatermark(ctx, W, H);
+
+    canvas.toBlob(blob => {
+      if (blob) resolve(blob);
+      else reject(new Error('canvas.toBlob 失败'));
+    }, mimeType, quality);
+  });
+}
+
+function generateExportName(originalName, ext, mode, idx) {
+  const dot = originalName.lastIndexOf('.');
+  const base = dot > 0 ? originalName.substring(0, dot) : originalName;
+  const dt = formatDate(new Date(), 'YYYYMMDD');
+  switch (mode) {
+    case 'wm': return `${base}_wm.${ext}`;
+    case 'dt': return `${dt}_${base}.${ext}`;
+    case 'original': default: return `${base}.${ext}`;
+  }
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/* ============================================================
+ *  初始化
+ * ============================================================ */
+function init() {
+  loadLocationLib();
+  renderLocationLib();
+  setupLocationLib();
+  setupFileUpload();
+  setupPropertyBindings();
+  setupToolbar();
+  setupExport();
+  setupDrag();
+  syncPropertyPanel();
+
+  state.watermark.currentDate = new Date();
+  startRealtimeTimer();
+  updateLivePreview();
+
+  setTimeout(() => tryGeolocation(), 500);
+
+  window.addEventListener('resize', () => {
+    if (state.currentIndex !== -1) renderPreview();
+  });
+}
+
+document.addEventListener('DOMContentLoaded', init);
+
+</script>
+
+</body>
+</html>
