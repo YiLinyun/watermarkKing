@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>水印大王 — 企业签到水印工具</title>
+<title>水印大王 — 批量时间地点水印工具</title>
 <style>
   :root {
     --bg: #f5f5f7;
@@ -344,6 +344,33 @@
   }
   .loc-toolbar .add-toggle:hover { background: var(--accent-soft); }
 
+  .config-backup {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin: 10px 0 14px;
+  }
+  .config-backup-btn {
+    padding: 7px 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: white;
+    color: var(--ink-muted);
+    font-size: 12px;
+    text-align: center;
+  }
+  .config-backup-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: #f0f7ff;
+  }
+  .config-backup-hint {
+    grid-column: 1 / -1;
+    color: var(--ink-faint);
+    font-size: 11px;
+    line-height: 1.45;
+  }
+
   /* Main */
   .main {
     grid-area: main;
@@ -410,11 +437,20 @@
   .preview-empty-text { font-size: 14px; }
   .preview-empty-hint { font-size: 12px; color: var(--ink-faint); margin-top: 8px; }
   #previewCanvas {
-    max-width: 80%; max-height: 80%;
+    max-width: none; max-height: none;
     box-shadow: var(--shadow); background: white;
     cursor: grab;
   }
   #previewCanvas.dragging { cursor: grabbing; }
+  .preview.zoom-100 {
+    display: block;
+    overflow: auto;
+    padding: 20px;
+  }
+  .preview.zoom-100 #previewCanvas {
+    display: block;
+    margin: 0;
+  }
   .preview-toolbar {
     position: absolute;
     bottom: 16px; left: 50%; transform: translateX(-50%);
@@ -684,6 +720,16 @@
     height: 100%; background: var(--accent);
     width: 0%; transition: width .2s;
   }
+  .progress-cancel {
+    margin-top: 14px;
+    padding: 7px 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--ink-muted);
+    background: white;
+    font-size: 12px;
+  }
+  .progress-cancel:hover { background: #f0f0f3; }
 
   /* Toast */
   .toast {
@@ -711,6 +757,51 @@
     font-size: 11px; color: var(--ink-faint);
     margin-top: 4px;
   }
+
+  .time-random-panel {
+    margin-top: 10px;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: #f7f7f8;
+  }
+  .time-range-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .time-random-panel input[type="datetime-local"],
+  .time-random-panel input[type="number"] {
+    width: 100%;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: white;
+    font-size: 12px;
+  }
+  .time-random-panel input:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+  .time-random-action {
+    width: 100%;
+    margin-top: 8px;
+    padding: 7px 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: white;
+    color: var(--ink-muted);
+    font-size: 12px;
+  }
+  .time-random-action:hover { background: #f0f0f3; }
+  .time-random-status {
+    margin-top: 7px;
+    font-size: 11px;
+    line-height: 1.5;
+    color: var(--ink-muted);
+  }
+  .time-random-status.success { color: var(--success); }
+  .time-random-status.error { color: var(--danger); }
 </style>
 </head>
 <body>
@@ -748,6 +839,13 @@
         <div class="tag-grid" id="tagTabs"></div>
       </div>
 
+      <div class="config-backup">
+        <button class="config-backup-btn" id="btnBackupLocationConfig">⬇ 备份配置</button>
+        <button class="config-backup-btn" id="btnRestoreLocationConfig">⬆ 恢复配置</button>
+        <div class="config-backup-hint">备份文件包含全部地点和标签。恢复会覆盖当前地点库，请妥善保存 JSON 文件。</div>
+        <input type="file" id="locationConfigFileInput" accept="application/json,.json" style="display:none">
+      </div>
+
       <div class="loc-toolbar">
         <span class="title">📍 地点列表</span>
         <span class="add-toggle" id="addToggleBtn">+ 添加地点</span>
@@ -767,7 +865,6 @@
             <option value="客户">🤝 客户</option>
             <option value="工地">🏗 工地</option>
             <option value="家">🏠 家</option>
-            <option value="其他">📌 其他</option>
             <option value="__new__">➕ 新建标签...</option>
           </select>
         </div>
@@ -889,6 +986,13 @@
         <span class="hint" id="locStatusTag">未定位</span>
       </h3>
       <div class="prop-row">
+        <div class="toggle-row" style="padding:0">
+          <div class="row-left"><span>按当前标签批量分配地点</span></div>
+          <div class="row-right"><div class="toggle" id="batchLocationToggle"></div></div>
+        </div>
+        <div class="sub-info" id="batchLocationStatus">关闭时，所有图片使用手动选择或定位地点</div>
+      </div>
+      <div class="prop-row">
         <div class="prop-label"><span>手动输入（覆盖定位）</span></div>
         <input class="prop-input" id="locationManual" placeholder="留空则使用定位结果">
       </div>
@@ -915,10 +1019,29 @@
         </select>
       </div>
       <div class="prop-row">
-        <div class="toggle-row" style="padding:0">
-          <div class="row-left"><span>实时刷新时间</span></div>
-          <div class="row-right"><div class="toggle on" id="realtimeTime"></div></div>
+        <div class="prop-label"><span>时间来源</span></div>
+        <select class="prop-select" id="timeMode">
+          <option value="realtime">实时系统时间</option>
+          <option value="random">指定范围随机时间</option>
+        </select>
+      </div>
+      <div class="time-random-panel" id="randomTimePanel" style="display:none">
+        <div class="time-range-grid">
+          <div>
+            <label class="form-label">开始时间</label>
+            <input type="datetime-local" id="randomTimeStart" step="60">
+          </div>
+          <div>
+            <label class="form-label">结束时间</label>
+            <input type="datetime-local" id="randomTimeEnd" step="60">
+          </div>
+          <div>
+            <label class="form-label">每张至少间隔（分钟）</label>
+            <input type="number" id="randomMinGap" min="1" max="1440" step="1" value="5">
+          </div>
         </div>
+        <button class="time-random-action" id="regenerateRandomTimes">🎲 重新生成随机时间</button>
+        <div class="time-random-status" id="randomTimeStatus">请设置时间范围</div>
       </div>
     </div>
 
@@ -999,6 +1122,7 @@
   <div class="progress-card">
     <div class="progress-text" id="progressText">准备导出...</div>
     <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    <button class="progress-cancel" id="cancelExportBtn">取消导出</button>
   </div>
 </div>
 
@@ -1046,12 +1170,184 @@ function getWeekdayCN(d) {
   return days[d.getDay()];
 }
 
+
+function toDateTimeLocalValue(date) {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function parseDateTimeLocalValue(value) {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function formatDateTimeCN(date) {
+  return `${formatDate(date, 'YYYY-MM-DD')} ${formatTime(date, 'HH:mm')}`;
+}
+
+function initializeRandomTimeDefaults() {
+  const w = state.watermark;
+  if (w.randomStart && w.randomEnd) return;
+
+  const start = new Date();
+  start.setSeconds(0, 0);
+  const end = new Date(start.getTime() + 2 * 60 * 60 * 1000);
+  w.randomStart = toDateTimeLocalValue(start);
+  w.randomEnd = toDateTimeLocalValue(end);
+}
+
+function invalidateRandomTimeSchedule() {
+  state.watermark.randomSchedule = [];
+  state.watermark.randomScheduleSignature = '';
+}
+
+function getRandomTimeConfig() {
+  const w = state.watermark;
+  const start = parseDateTimeLocalValue(w.randomStart);
+  const end = parseDateTimeLocalValue(w.randomEnd);
+  const minGap = Number.parseInt(w.randomMinGap, 10);
+
+  if (!start || !end) throw new Error('请填写完整的开始时间和结束时间');
+  if (end.getTime() < start.getTime()) throw new Error('结束时间不能早于开始时间');
+  if (!Number.isInteger(minGap) || minGap < 1 || minGap > 1440) {
+    throw new Error('最小间隔请输入 1～1440 分钟的整数');
+  }
+
+  // 随机时间按整分钟生成，避免 HH:mm 显示时出现看似不足 X 分钟的情况。
+  const startMinute = Math.ceil(start.getTime() / 60000);
+  const endMinute = Math.floor(end.getTime() / 60000);
+  if (endMinute < startMinute) throw new Error('时间范围至少需要包含一个完整分钟');
+
+  return { start, end, startMinute, endMinute, minGap };
+}
+
+function buildRandomTimeSchedule(count) {
+  const config = getRandomTimeConfig();
+  const safeCount = Math.max(1, count);
+  const totalMinutes = config.endMinute - config.startMinute;
+  const requiredMinutes = (safeCount - 1) * config.minGap;
+
+  if (totalMinutes < requiredMinutes) {
+    const missing = requiredMinutes - totalMinutes;
+    throw new Error(`当前范围不足：${safeCount} 张图片、间隔 ${config.minGap} 分钟，至少需要 ${requiredMinutes} 分钟，当前只有 ${totalMinutes} 分钟（还差 ${missing} 分钟）`);
+  }
+
+  // 先预留每张图片之间的固定最小间隔，再把剩余时间作为随机偏移。
+  // 对随机偏移排序后叠加 i * minGap，可严格保证相邻图片间隔不小于 X 分钟。
+  const slack = totalMinutes - requiredMinutes;
+  const offsets = Array.from({ length: safeCount }, () => Math.floor(Math.random() * (slack + 1)))
+    .sort((a, b) => a - b);
+
+  return offsets.map((offset, index) =>
+    new Date((config.startMinute + index * config.minGap + offset) * 60000)
+  );
+}
+
+function getRandomScheduleSignature(count) {
+  const w = state.watermark;
+  const ids = state.images.slice(0, count).map(image => image.id).join(',');
+  return [count, ids, w.randomStart, w.randomEnd, w.randomMinGap].join('|');
+}
+
+function updateRandomTimeStatus(result = null) {
+  const el = $('#randomTimeStatus');
+  if (!el) return;
+  el.classList.remove('success', 'error');
+
+  const count = Math.max(1, getPlannedOutputCount() || state.images.length);
+  if (result?.error) {
+    el.textContent = `⚠ ${result.error.message}`;
+    el.classList.add('error');
+    return;
+  }
+
+  try {
+    const config = getRandomTimeConfig();
+    const totalMinutes = config.endMinute - config.startMinute;
+    const requiredMinutes = (count - 1) * config.minGap;
+    const capacity = Math.floor(totalMinutes / config.minGap) + 1;
+
+    if (totalMinutes < requiredMinutes) {
+      el.textContent = `⚠ 当前最多支持 ${capacity} 张；${count} 张至少需要 ${requiredMinutes} 分钟。`;
+      el.classList.add('error');
+      return;
+    }
+
+    const schedule = state.watermark.randomSchedule;
+    if (schedule.length === count) {
+      el.textContent = count === 1
+        ? `✓ 当前随机时间：${formatDateTimeCN(schedule[0])}`
+        : `✓ 已为 ${count} 张生成：${formatDateTimeCN(schedule[0])} ～ ${formatDateTimeCN(schedule[count - 1])}，相邻至少 ${config.minGap} 分钟`;
+    } else {
+      el.textContent = state.images.length === 0
+        ? `范围可用；当前最多可容纳 ${capacity} 张图片。`
+        : `范围可用，可为 ${count} 张图片生成随机时间。`;
+    }
+    el.classList.add('success');
+  } catch (error) {
+    el.textContent = `⚠ ${error.message}`;
+    el.classList.add('error');
+  }
+}
+
+function ensureRandomTimeSchedule({ regenerate = false, showToastMessage = false, count: requestedCount = null } = {}) {
+  const baseCount = requestedCount ?? (getPlannedOutputCount() || state.images.length);
+  const count = Math.max(1, baseCount);
+  const signature = getRandomScheduleSignature(count);
+  const w = state.watermark;
+
+  if (!regenerate && w.randomScheduleSignature === signature && w.randomSchedule.length === count) {
+    updateRandomTimeStatus();
+    return { ok: true, schedule: w.randomSchedule };
+  }
+
+  try {
+    const schedule = buildRandomTimeSchedule(count);
+    w.randomSchedule = schedule;
+    w.randomScheduleSignature = signature;
+    updateRandomTimeStatus();
+    if (showToastMessage) {
+      showToast(state.images.length > 0
+        ? `已为 ${count} 张待导出图片重新生成随机时间`
+        : `随机预览时间：${formatDateTimeCN(schedule[0])}`);
+    }
+    return { ok: true, schedule };
+  } catch (error) {
+    invalidateRandomTimeSchedule();
+    updateRandomTimeStatus({ error });
+    if (showToastMessage) showToast(error.message, 5000);
+    return { ok: false, error, schedule: [] };
+  }
+}
+
+function getWatermarkDateForIndex(index = 0) {
+  const w = state.watermark;
+  if (w.timeMode !== 'random') return w.currentDate || new Date();
+
+  const result = ensureRandomTimeSchedule();
+  if (result.ok) {
+    const safeIndex = state.images.length > 0
+      ? Math.max(0, Math.min(index, result.schedule.length - 1))
+      : 0;
+    return result.schedule[safeIndex];
+  }
+
+  return parseDateTimeLocalValue(w.randomStart) || w.currentDate || new Date();
+}
+
+function updateTimeModeUI() {
+  const isRandom = state.watermark.timeMode === 'random';
+  $('#randomTimePanel').style.display = isRandom ? 'block' : 'none';
+  if (isRandom) updateRandomTimeStatus();
+}
+
 /* ============================================================
  *  状态
  * ============================================================ */
 const state = {
   images: [],
   currentIndex: -1,
+  previewZoomMode: 'fit',
   watermark: {
     position: 'bc',        // tl/tc/tr/ml/mc/mr/bl/bc/br
     marginX: 24,
@@ -1063,11 +1359,17 @@ const state = {
     opacity: 1.0,
     textColor: '#ffffff',
     shadow: true,
+    batchLocationEnabled: false,
     locationManual: '',
     locationAuto: '',
     dateFormat: 'YYYY.MM.DD',
     timeFormat: 'HH:mm',
-    realtimeTime: true,
+    timeMode: 'realtime',
+    randomStart: '',
+    randomEnd: '',
+    randomMinGap: 5,
+    randomSchedule: [],
+    randomScheduleSignature: '',
     currentDate: new Date(),
   },
   // 地点预设库
@@ -1088,40 +1390,81 @@ const state = {
 let imageIdCounter = 0;
 let realtimeTimer = null;
 let locIdCounter = 0;
+let geolocationRequestId = 0;
+let geocodeController = null;
+let fileLoadQueue = Promise.resolve();
+let exportCancelRequested = false;
+
 const LOC_STORAGE_KEY = 'watermark_app_locations_v1';
+const LOCATION_BACKUP_VERSION = 2;
+const MAX_LOCATION_BACKUP_SIZE = 2 * 1024 * 1024;
+const WATERMARK_BASE_WIDTH = 1200;
+const WATERMARK_BASE_HEIGHT = 900;
+const MAX_IMAGE_COUNT = 50;
+const MAX_FILE_SIZE = 30 * 1024 * 1024;
+const MAX_TOTAL_FILE_SIZE = 500 * 1024 * 1024;
+const MAX_IMAGE_PIXELS = 50_000_000;
+const MAX_TOTAL_IMAGE_PIXELS = 250_000_000;
+const MAX_PREVIEW_PIXELS = 20_000_000;
 
 /* ============================================================
  *  地点预设库
  * ============================================================ */
+function initializeDefaultLocations() {
+  state.locationLib.tags = ['公司', '客户', '工地', '家'];
+  state.locationLib.items = [
+    { id: ++locIdCounter, name: '上海办公室', tag: '公司' },
+    { id: ++locIdCounter, name: '北京分公司', tag: '公司' },
+    { id: ++locIdCounter, name: '张江高科地铁站', tag: '客户' },
+    { id: ++locIdCounter, name: '某项目工地', tag: '工地' },
+  ];
+}
+
+function normalizeLocationLib() {
+  const lib = state.locationLib;
+  lib.items = Array.isArray(lib.items) ? lib.items : [];
+  lib.tags = Array.isArray(lib.tags) ? lib.tags : [];
+
+  lib.items.forEach(item => {
+    item.id = Number.isFinite(Number(item.id)) ? Number(item.id) : ++locIdCounter;
+    item.name = String(item.name || '').trim();
+    const rawTag = String(item.tag || '').trim();
+    // 兼容旧版“其他”：迁移为未分类地点，仅在“全部”标签中展示。
+    item.tag = rawTag === '其他' ? '' : rawTag;
+    locIdCounter = Math.max(locIdCounter, item.id);
+  });
+  lib.items = lib.items.filter(item => item.name);
+
+  const explicitTags = lib.tags
+    .map(tag => String(tag).trim())
+    .filter(tag => tag && tag !== '其他' && tag !== '__all__');
+  const itemTags = lib.items.map(item => item.tag).filter(Boolean);
+  lib.tags = [...new Set([...explicitTags, ...itemTags])];
+
+  if (lib.activeTag !== '__all__' && !lib.tags.includes(lib.activeTag)) {
+    lib.activeTag = '__all__';
+  }
+}
+
 function loadLocationLib() {
-  try {
-    const saved = localStorage.getItem(LOC_STORAGE_KEY);
-    if (saved) {
-      const data = JSON.parse(saved);
-      state.locationLib.items = data.items || [];
-      state.locationLib.tags = data.tags || [];
-      locIdCounter = data.counter || 0;
-    }
-  } catch (e) {
-    console.warn('加载地点库失败', e);
+  const saved = localStorage.getItem(LOC_STORAGE_KEY);
+
+  if (saved === null) {
+    initializeDefaultLocations();
+    saveLocationLib();
+    return;
   }
 
-  // 首次默认数据
-  if (state.locationLib.items.length === 0) {
-    state.locationLib.tags = ['公司', '客户', '工地', '家', '其他'];
-    const defaults = [
-      { name: '上海办公室', tag: '公司' },
-      { name: '北京分公司', tag: '公司' },
-      { name: '张江高科地铁站', tag: '客户' },
-      { name: '某项目工地', tag: '工地' },
-    ];
-    defaults.forEach(d => {
-      state.locationLib.items.push({
-        id: ++locIdCounter,
-        name: d.name,
-        tag: d.tag,
-      });
-    });
+  try {
+    const data = JSON.parse(saved);
+    state.locationLib.items = data.items || [];
+    state.locationLib.tags = data.tags || [];
+    locIdCounter = Number(data.counter) || 0;
+    normalizeLocationLib();
+  } catch (e) {
+    console.warn('加载地点库失败，已恢复默认数据', e);
+    locIdCounter = 0;
+    initializeDefaultLocations();
     saveLocationLib();
   }
 }
@@ -1138,8 +1481,207 @@ function saveLocationLib() {
   }
 }
 
+function buildLocationBackup() {
+  return {
+    type: 'watermark-location-backup',
+    version: LOCATION_BACKUP_VERSION,
+    exportedAt: new Date().toISOString(),
+    data: {
+      tags: [...state.locationLib.tags],
+      items: state.locationLib.items.map(item => ({
+        id: item.id,
+        name: item.name,
+        tag: item.tag,
+      })),
+      counter: locIdCounter,
+    },
+  };
+}
+
+function backupLocationConfig() {
+  const backup = buildLocationBackup();
+  const json = JSON.stringify(backup, null, 2);
+  const date = new Date();
+  const stamp = `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}_${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
+  downloadBlob(
+    new Blob([json], { type: 'application/json;charset=utf-8' }),
+    `水印大王_地点标签备份_${stamp}.json`
+  );
+  showToast(`已备份 ${backup.data.items.length} 个地点、${backup.data.tags.length} 个标签`);
+}
+
+function parseLocationBackup(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new Error('备份文件内容不是有效对象');
+  }
+
+  let data;
+  if (raw.type === 'watermark-location-backup') {
+    const version = Number(raw.version);
+    if (!Number.isInteger(version) || version < 1 || version > LOCATION_BACKUP_VERSION) {
+      throw new Error(`不支持的备份版本：${raw.version ?? '未知'}`);
+    }
+    data = raw.data;
+  } else if (Array.isArray(raw.items) && Array.isArray(raw.tags)) {
+    // 兼容早期直接导出的 localStorage 数据结构。
+    data = raw;
+  } else {
+    throw new Error('不是“水印大王”的地点标签备份文件');
+  }
+
+  if (!data || !Array.isArray(data.items) || !Array.isArray(data.tags)) {
+    throw new Error('备份中缺少地点或标签数据');
+  }
+  if (data.items.length > 10000 || data.tags.length > 1000) {
+    throw new Error('备份中的地点或标签数量异常');
+  }
+
+  const tags = [];
+  const tagSet = new Set();
+  const addTag = value => {
+    const tag = String(value ?? '').trim();
+    if (!tag || tag === '其他' || tag === '__all__') return '';
+    if (tag.length > 50) throw new Error(`标签名称过长：${tag.slice(0, 20)}...`);
+    if (!tagSet.has(tag)) {
+      tagSet.add(tag);
+      tags.push(tag);
+    }
+    return tag;
+  };
+
+  data.tags.forEach(addTag);
+
+  const items = [];
+  const usedIds = new Set();
+  let nextId = 0;
+
+  data.items.forEach((value, index) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      throw new Error(`第 ${index + 1} 个地点格式不正确`);
+    }
+
+    const name = String(value.name ?? '').trim();
+    if (!name) throw new Error(`第 ${index + 1} 个地点没有名称`);
+    if (name.length > 200) throw new Error(`地点名称过长：${name.slice(0, 20)}...`);
+
+    const rawTag = String(value.tag ?? '').trim();
+    const tag = rawTag === '其他' ? '' : addTag(rawTag);
+
+    let id = Number(value.id);
+    if (!Number.isInteger(id) || id <= 0 || usedIds.has(id)) {
+      do { id = ++nextId; } while (usedIds.has(id));
+    }
+    usedIds.add(id);
+    nextId = Math.max(nextId, id);
+
+    items.push({ id, name, tag });
+  });
+
+  const savedCounter = Number(data.counter);
+
+  return {
+    tags,
+    items,
+    counter: Math.max(nextId, Number.isFinite(savedCounter) ? Math.floor(savedCounter) : 0),
+  };
+}
+
+async function restoreLocationConfigFile(file) {
+  if (!file) return;
+  if (file.size > MAX_LOCATION_BACKUP_SIZE) {
+    throw new Error('备份文件不能超过 2 MB');
+  }
+
+  let raw;
+  try {
+    raw = JSON.parse(await file.text());
+  } catch (error) {
+    throw new Error('JSON 文件无法解析，请确认文件未损坏');
+  }
+
+  const restored = parseLocationBackup(raw);
+  const message = `将恢复 ${restored.items.length} 个地点、${restored.tags.length} 个标签。\n\n恢复后会覆盖当前地点库，此操作无法撤销。是否继续？`;
+  if (!confirm(message)) return false;
+
+  state.locationLib.items = restored.items;
+  state.locationLib.tags = restored.tags;
+  state.locationLib.activeTag = '__all__';
+  state.locationLib.searchQuery = '';
+  state.locationLib.selectedId = null;
+  locIdCounter = restored.counter;
+
+  state.watermark.locationManual = '';
+  $('#locationManual').value = '';
+  $('#locSearch').value = '';
+  $('#addLocForm').style.display = 'none';
+  $('#newLocName').value = '';
+  $('#newTagName').value = '';
+  $('#newTagRow').style.display = 'none';
+
+  normalizeLocationLib();
+  invalidateRandomTimeSchedule();
+  saveLocationLib();
+  renderLocationLib();
+  renderPreview();
+  updateLivePreview();
+  updateRandomTimeStatus();
+  updateBatchLocationUI();
+  updateFooter();
+  showToast(`恢复成功：${restored.items.length} 个地点、${restored.tags.length} 个标签`, 3000);
+  return true;
+}
+
+function setupLocationBackupRestore() {
+  const input = $('#locationConfigFileInput');
+
+  $('#btnBackupLocationConfig').onclick = backupLocationConfig;
+  $('#btnRestoreLocationConfig').onclick = () => {
+    input.value = '';
+    input.click();
+  };
+
+  input.onchange = async () => {
+    const file = input.files && input.files[0];
+    if (!file) return;
+
+    try {
+      await restoreLocationConfigFile(file);
+    } catch (error) {
+      console.error('恢复地点配置失败', error);
+      alert(`恢复失败：${error.message || '未知错误'}`);
+    } finally {
+      input.value = '';
+    }
+  };
+}
+
+function syncLocationTagOptions(preferredValue) {
+  const select = $('#newLocTag');
+  if (!select) return;
+
+  const lib = state.locationLib;
+  const previous = preferredValue || select.value || lib.tags[0] || '__new__';
+  select.innerHTML = '';
+
+  lib.tags.forEach(tag => {
+    const option = document.createElement('option');
+    option.value = tag;
+    option.textContent = tag;
+    select.appendChild(option);
+  });
+
+  const newOption = document.createElement('option');
+  newOption.value = '__new__';
+  newOption.textContent = '➕ 新建标签...';
+  select.appendChild(newOption);
+
+  select.value = lib.tags.includes(previous) ? previous : (lib.tags[0] || '__new__');
+  $('#newTagRow').style.display = select.value === '__new__' ? 'block' : 'none';
+}
+
 function renderLocationLib() {
   const lib = state.locationLib;
+  syncLocationTagOptions();
   $('#locLibCount').textContent = `支持标签分类 · ${lib.items.length} 个地点`;
 
   // 渲染标签栏（两列网格）
@@ -1154,18 +1696,18 @@ function renderLocationLib() {
     tab.innerHTML = `
       <span class="tag-name">${escapeHtml(label)}</span>
       <span class="tag-count">${count}</span>
-      ${!isAll ? '<span class="tag-del" title="删除该标签">✕</span>' : ''}
+      ${!isAll ? '<span class="tag-del" title="删除该标签及其地点">✕</span>' : ''}
     `;
-    // 点击 = 切换
-    tab.querySelector('.tag-name').onclick = () => {
+    tab.onclick = () => {
       if (tagArea.classList.contains('manage-mode')) return;
       lib.activeTag = tag;
+      invalidateRandomTimeSchedule();
       renderLocationLib();
-    };
-    tab.querySelector('.tag-count').onclick = () => {
-      if (tagArea.classList.contains('manage-mode')) return;
-      lib.activeTag = tag;
-      renderLocationLib();
+      renderPreview();
+      updateLivePreview();
+      updateRandomTimeStatus();
+      updateBatchLocationUI();
+      updateFooter();
     };
     // 删除按钮 = 删除 tag
     const delBtn = tab.querySelector('.tag-del');
@@ -1216,8 +1758,7 @@ function renderLocationLib() {
       <span class="loc-text">${escapeHtml(item.name)}</span>
       <span class="loc-del" title="删除">✕</span>
     `;
-    li.querySelector('.loc-text').onclick = () => selectLocation(item);
-    li.querySelector('.loc-text').ondblclick = () => selectLocation(item);
+    li.onclick = () => selectLocation(item);
     li.querySelector('.loc-del').onclick = (e) => {
       e.stopPropagation();
       deleteLocation(item.id);
@@ -1228,39 +1769,36 @@ function renderLocationLib() {
 
 function deleteTag(tagName) {
   const lib = state.locationLib;
-  const count = lib.items.filter(it => it.tag === tagName).length;
+  const locationsToDelete = lib.items.filter(item => item.tag === tagName);
+  const count = locationsToDelete.length;
+  const message = count > 0
+    ? `确定删除标签“${tagName}”及其下的 ${count} 个地点吗？\n\n此操作会同时删除这些地点，且无法撤销。`
+    : `确定删除空标签“${tagName}”吗？`;
 
-  let msg;
-  if (count > 0) {
-    msg = `标签"${tagName}"下还有 ${count} 个地点。\n\n确定删除吗？\n• 选"确定"：删除标签，地点保留并自动归到"其他"\n• 选"取消"：保留标签`;
-  } else {
-    msg = `确定删除空标签"${tagName}"？`;
+  if (!confirm(message)) return;
+
+  const deletedIds = new Set(locationsToDelete.map(item => item.id));
+  lib.items = lib.items.filter(item => item.tag !== tagName);
+  lib.tags = lib.tags.filter(tag => tag !== tagName);
+
+  if (lib.activeTag === tagName) lib.activeTag = '__all__';
+  if (deletedIds.has(lib.selectedId)) {
+    lib.selectedId = null;
+    state.watermark.locationManual = '';
+    $('#locationManual').value = '';
   }
 
-  if (!confirm(msg)) return;
-
-  // 处理该 tag 下的地点
-  if (count > 0) {
-    // 确保 "其他" tag 存在
-    if (!lib.tags.includes('其他')) {
-      lib.tags.push('其他');
-    }
-    lib.items.forEach(it => {
-      if (it.tag === tagName) it.tag = '其他';
-    });
-  }
-  lib.tags = lib.tags.filter(t => t !== tagName);
-
-  // 如果删的是当前选中的 tag，切换到全部
-  if (lib.activeTag === tagName) {
-    lib.activeTag = '__all__';
-  }
-
+  invalidateRandomTimeSchedule();
   saveLocationLib();
   renderLocationLib();
+  renderPreview();
+  updateLivePreview();
+  updateRandomTimeStatus();
+  updateBatchLocationUI();
+  updateFooter();
   showToast(count > 0
-    ? `已删除标签，${count} 个地点归到"其他"`
-    : `已删除标签"${tagName}"`);
+    ? `已删除标签“${tagName}”和 ${count} 个地点`
+    : `已删除标签“${tagName}”`);
 }
 
 function escapeHtml(s) {
@@ -1269,8 +1807,11 @@ function escapeHtml(s) {
 
 function selectLocation(item) {
   const lib = state.locationLib;
+  if (state.watermark.batchLocationEnabled) {
+    showToast('批量分配已开启，地点将按当前标签列表顺序使用');
+    return;
+  }
   lib.selectedId = item.id;
-  // 写入水印的手动地点
   state.watermark.locationManual = item.name;
   $('#locationManual').value = item.name;
   renderLocationLib();
@@ -1292,8 +1833,14 @@ function deleteLocation(id) {
     renderPreview();
     updateLivePreview();
   }
+  invalidateRandomTimeSchedule();
   saveLocationLib();
   renderLocationLib();
+  renderPreview();
+  updateLivePreview();
+  updateRandomTimeStatus();
+  updateBatchLocationUI();
+  updateFooter();
   showToast('已删除');
 }
 
@@ -1321,7 +1868,8 @@ function setupLocationLib() {
   $('#cancelAddBtn').onclick = () => {
     $('#addLocForm').style.display = 'none';
     $('#newLocName').value = '';
-    $('#newTagRow').style.display = 'none';
+    $('#newTagName').value = '';
+    syncLocationTagOptions('公司');
   };
   $('#newLocTag').onchange = (e) => {
     $('#newTagRow').style.display = (e.target.value === '__new__') ? 'block' : 'none';
@@ -1345,64 +1893,145 @@ function setupLocationLib() {
       name,
       tag,
     });
+    invalidateRandomTimeSchedule();
     saveLocationLib();
     renderLocationLib();
+    renderPreview();
+    updateLivePreview();
+    updateRandomTimeStatus();
+    updateBatchLocationUI();
+    updateFooter();
 
     // 重置表单
     $('#addLocForm').style.display = 'none';
     $('#newLocName').value = '';
     $('#newTagName').value = '';
-    $('#newTagRow').style.display = 'none';
-    $('#newLocTag').value = '公司';
+    syncLocationTagOptions('公司');
     showToast(`✓ 已添加: ${name}（${tag}）`);
   };
+}
+
+/* ============================================================
+ *  批量地点分配
+ * ============================================================ */
+function getLocationsForActiveTag() {
+  const lib = state.locationLib;
+  return lib.activeTag === '__all__'
+    ? [...lib.items]
+    : lib.items.filter(item => item.tag === lib.activeTag);
+}
+
+function getPlannedOutputCount() {
+  if (!state.watermark.batchLocationEnabled) return state.images.length;
+  return Math.min(state.images.length, getLocationsForActiveTag().length);
+}
+
+function getWatermarkLocationForIndex(index = 0) {
+  if (!state.watermark.batchLocationEnabled) {
+    return state.watermark.locationManual || state.watermark.locationAuto || '未获取位置';
+  }
+  const locations = getLocationsForActiveTag();
+  return locations[index]?.name || '无可分配地点';
+}
+
+function updateBatchLocationUI() {
+  const enabled = state.watermark.batchLocationEnabled;
+  const toggle = $('#batchLocationToggle');
+  const input = $('#locationManual');
+  const status = $('#batchLocationStatus');
+  if (!toggle || !input || !status) return;
+
+  toggle.classList.toggle('on', enabled);
+  input.disabled = enabled;
+  input.title = enabled ? '批量模式下由当前标签的地点列表自动分配' : '';
+
+  if (!enabled) {
+    status.textContent = '关闭时，所有图片使用手动选择或定位地点';
+    return;
+  }
+
+  const locations = getLocationsForActiveTag();
+  const tagName = state.locationLib.activeTag === '__all__' ? '全部' : state.locationLib.activeTag;
+  const outputCount = Math.min(state.images.length, locations.length);
+  if (locations.length === 0) {
+    status.textContent = `⚠ 当前“${tagName}”下没有可用地点，无法批量导出`;
+  } else if (state.images.length === 0) {
+    status.textContent = `当前“${tagName}”下有 ${locations.length} 个地点，上传图片后将按列表顺序分配`;
+  } else if (state.images.length > locations.length) {
+    status.textContent = `⚠ ${state.images.length} 张图片、${locations.length} 个地点；最多生成前 ${outputCount} 张`;
+  } else {
+    status.textContent = `✓ 将按顺序为 ${outputCount} 张图片分配“${tagName}”下的 ${outputCount} 个地点`;
+  }
 }
 
 /* ============================================================
  *  浏览器定位
  * ============================================================ */
 function tryGeolocation() {
+  const requestId = ++geolocationRequestId;
+
   if (!navigator.geolocation) {
     $('#locationStatus').textContent = '⚠ 浏览器不支持定位';
     $('#locStatusTag').textContent = '不支持';
     return;
   }
+
+  if (!window.isSecureContext && location.hostname !== 'localhost') {
+    $('#locationStatus').textContent = '⚠ 定位需要 HTTPS 或 localhost 环境，请不要直接双击 HTML 使用';
+    $('#locStatusTag').textContent = '环境受限';
+    showToast('定位需要 HTTPS 或 localhost');
+    return;
+  }
+
+  if (geocodeController) geocodeController.abort();
   $('#locationStatus').textContent = '📍 正在定位...';
   $('#locStatusTag').textContent = '定位中';
+
   navigator.geolocation.getCurrentPosition(
-    (pos) => {
+    async (pos) => {
+      if (requestId !== geolocationRequestId) return;
       const { latitude, longitude } = pos.coords;
-      fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&accept-language=zh-CN`)
-        .then(r => r.json())
-        .then(data => {
-          const a = data.address || {};
-          const city = a.city || a.province || a.state || '';
-          const district = a.district || a.county || '';
-          const suburb = a.suburb || a.town || a.village || '';
-          const road = a.road || '';
-          const poi = a.attraction || a.shop || a.amenity || '';
-          const full = [city, district, suburb, road].filter(Boolean).join('·');
-          const poiFull = poi ? `${poi}（${full}）` : full;
-          state.watermark.locationAuto = poiFull || `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`;
-          $('#locationStatus').textContent = `📍 已定位: ${state.watermark.locationAuto}`;
-          $('#locStatusTag').textContent = '已定位';
-          renderPreview();
-          updateLivePreview();
-        })
-        .catch(() => {
-          state.watermark.locationAuto = `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`;
-          $('#locationStatus').textContent = `📍 定位成功（无地名）: ${state.watermark.locationAuto}`;
-          $('#locStatusTag').textContent = '已定位';
-          renderPreview();
-          updateLivePreview();
-        });
+      const coordinateText = `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`;
+
+      geocodeController = new AbortController();
+      try {
+        const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${encodeURIComponent(latitude)}&lon=${encodeURIComponent(longitude)}&accept-language=zh-CN`;
+        const response = await fetch(url, { signal: geocodeController.signal });
+        if (!response.ok) throw new Error(`地址反查失败（HTTP ${response.status}）`);
+        const data = await response.json();
+        if (requestId !== geolocationRequestId) return;
+
+        const a = data.address || {};
+        const city = a.city || a.province || a.state || '';
+        const district = a.district || a.county || '';
+        const suburb = a.suburb || a.town || a.village || '';
+        const road = a.road || '';
+        const poi = a.attraction || a.shop || a.amenity || '';
+        const full = [city, district, suburb, road].filter(Boolean).join('·');
+        state.watermark.locationAuto = poi ? `${poi}（${full || coordinateText}）` : (full || coordinateText);
+        $('#locationStatus').textContent = `📍 已定位: ${state.watermark.locationAuto}`;
+        $('#locStatusTag').textContent = '已定位';
+      } catch (error) {
+        if (error.name === 'AbortError' || requestId !== geolocationRequestId) return;
+        state.watermark.locationAuto = coordinateText;
+        $('#locationStatus').textContent = `📍 定位成功（地址反查失败）: ${coordinateText}`;
+        $('#locStatusTag').textContent = '已定位';
+      }
+
+      renderPreview();
+      updateLivePreview();
     },
     (err) => {
-      const msg = err.code === 1 ? '用户拒绝定位' : '定位失败';
-      $('#locationStatus').textContent = `⚠ ${msg}，请手动输入`;
+      if (requestId !== geolocationRequestId) return;
+      const messages = {
+        1: '用户拒绝定位',
+        2: '无法获取当前位置',
+        3: '定位超时',
+      };
+      $('#locationStatus').textContent = `⚠ ${messages[err.code] || '定位失败'}，请手动输入`;
       $('#locStatusTag').textContent = '未定位';
     },
-    { timeout: 8000, maximumAge: 60000 }
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
   );
 }
 
@@ -1410,21 +2039,31 @@ function tryGeolocation() {
  *  实时时间
  * ============================================================ */
 function startRealtimeTimer() {
-  if (realtimeTimer) clearInterval(realtimeTimer);
-  realtimeTimer = setInterval(() => {
+  if (realtimeTimer) clearTimeout(realtimeTimer);
+
+  const tick = () => {
+    if (state.watermark.timeMode !== 'realtime') return;
     state.watermark.currentDate = new Date();
     if (state.currentIndex !== -1) renderPreview();
     updateLivePreview();
-  }, 30000);
+
+    const now = Date.now();
+    const unit = state.watermark.timeFormat === 'HH:mm:ss' ? 1000 : 60000;
+    const delay = Math.max(100, unit - (now % unit) + 20);
+    realtimeTimer = setTimeout(tick, delay);
+  };
+
+  tick();
 }
 
 function updateLivePreview() {
   const w = state.watermark;
-  const now = w.currentDate;
+  const now = getWatermarkDateForIndex(state.currentIndex >= 0 ? state.currentIndex : 0);
   $('#liveBigTime').textContent = formatTime(now, w.timeFormat);
   $('#liveDate').textContent = formatDate(now, w.dateFormat);
   $('#liveWeekday').textContent = getWeekdayCN(now);
-  const loc = w.locationManual || w.locationAuto;
+  const index = state.currentIndex >= 0 ? state.currentIndex : 0;
+  const loc = getWatermarkLocationForIndex(index);
   $('#liveLocation').textContent = loc || '未选择地点';
 }
 
@@ -1453,30 +2092,152 @@ function setupFileUpload() {
   });
 }
 
-function handleFiles(fileList) {
-  const files = Array.from(fileList).filter(f => f.type.startsWith('image/'));
-  if (files.length === 0) { showToast('请选择图片文件'); return; }
-  if (state.images.length + files.length > 50) { showToast('最多支持 50 张'); return; }
+function formatBytes(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
 
-  files.forEach(file => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const img = new Image();
-      img.onload = () => {
-        state.images.push({
-          id: ++imageIdCounter,
-          file, name: file.name, dataUrl: e.target.result,
-          image: img, width: img.width, height: img.height,
-        });
-        if (state.currentIndex === -1) state.currentIndex = 0;
-        renderThumbnails();
-        renderPreview();
-        updateFooter();
-      };
-      img.src = e.target.result;
+function isSupportedImageFile(file) {
+  const supportedTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
+  return supportedTypes.has(file.type) || (!file.type && /\.(jpe?g|png|webp)$/i.test(file.name));
+}
+
+
+function loadImageFile(file) {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.decoding = 'async';
+
+    img.onload = () => {
+      const pixels = img.naturalWidth * img.naturalHeight;
+      if (!img.naturalWidth || !img.naturalHeight) {
+        URL.revokeObjectURL(objectUrl);
+        reject(new Error(`${file.name} 无法读取尺寸`));
+        return;
+      }
+      if (pixels > MAX_IMAGE_PIXELS) {
+        URL.revokeObjectURL(objectUrl);
+        reject(new Error(`${file.name} 像素过大（最大约 5000 万像素）`));
+        return;
+      }
+      resolve({
+        id: ++imageIdCounter,
+        file,
+        name: file.name,
+        objectUrl,
+        image: img,
+        width: img.naturalWidth,
+        height: img.naturalHeight,
+      });
     };
-    reader.readAsDataURL(file);
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error(`${file.name} 不是可读取的图片`));
+    };
+    img.src = objectUrl;
   });
+}
+
+function handleFiles(fileList) {
+  const requestedFiles = Array.from(fileList);
+  fileLoadQueue = fileLoadQueue
+    .then(() => processFiles(requestedFiles))
+    .catch(error => {
+      console.error(error);
+      showToast(error.message || '图片加载失败', 3500);
+    });
+}
+
+async function processFiles(fileList) {
+  let files = fileList.filter(isSupportedImageFile);
+  if (files.length === 0) {
+    showToast('请选择 JPG / PNG / WebP 图片');
+    return;
+  }
+
+  const invalidSize = files.filter(file => file.size > MAX_FILE_SIZE);
+  files = files.filter(file => file.size <= MAX_FILE_SIZE);
+  if (invalidSize.length > 0) {
+    showToast(`已跳过 ${invalidSize.length} 张超过 ${formatBytes(MAX_FILE_SIZE)} 的图片`, 3500);
+  }
+  if (files.length === 0) return;
+
+  if (state.images.length + files.length > MAX_IMAGE_COUNT) {
+    showToast(`最多支持 ${MAX_IMAGE_COUNT} 张，当前已有 ${state.images.length} 张`);
+    return;
+  }
+
+  const existingBytes = state.images.reduce((sum, item) => sum + (item.file?.size || 0), 0);
+  const incomingBytes = files.reduce((sum, file) => sum + file.size, 0);
+  if (existingBytes + incomingBytes > MAX_TOTAL_FILE_SIZE) {
+    showToast(`图片总大小不能超过 ${formatBytes(MAX_TOTAL_FILE_SIZE)}`, 3500);
+    return;
+  }
+
+  const loaded = [];
+  const failed = [];
+  let totalPixels = state.images.reduce((sum, item) => sum + item.width * item.height, 0);
+
+  // 顺序解码，既保持选择顺序，也避免同时解码大量照片造成内存峰值。
+  for (let i = 0; i < files.length; i++) {
+    $('#thumbLabel').textContent = `正在读取 ${i + 1} / ${files.length} 张图片...`;
+    try {
+      const imageData = await loadImageFile(files[i]);
+      const imagePixels = imageData.width * imageData.height;
+      if (totalPixels + imagePixels > MAX_TOTAL_IMAGE_PIXELS) {
+        releaseImageResource(imageData);
+        failed.push(`${files[i].name} 超出图片总像素限制`);
+        continue;
+      }
+      totalPixels += imagePixels;
+      loaded.push(imageData);
+    } catch (error) {
+      failed.push(error?.message || `${files[i].name} 加载失败`);
+    }
+  }
+
+  state.images.push(...loaded);
+  if (state.currentIndex === -1 && loaded.length > 0) state.currentIndex = 0;
+  if (loaded.length > 0) invalidateRandomTimeSchedule();
+  renderThumbnails();
+  renderPreview();
+  updateLivePreview();
+  updateRandomTimeStatus();
+  updateBatchLocationUI();
+  updateFooter();
+
+  if (failed.length > 0) {
+    console.warn('部分图片加载失败:', failed);
+    showToast(`成功添加 ${loaded.length} 张，失败 ${failed.length} 张`, 3500);
+  } else if (loaded.length > 0) {
+    showToast(`已添加 ${loaded.length} 张图片`);
+  }
+}
+
+function releaseImageResource(imageData) {
+  if (imageData?.objectUrl) URL.revokeObjectURL(imageData.objectUrl);
+}
+
+function removeImageAt(index) {
+  if (index < 0 || index >= state.images.length) return;
+  const [removed] = state.images.splice(index, 1);
+  releaseImageResource(removed);
+
+  if (state.images.length === 0) state.currentIndex = -1;
+  else if (state.currentIndex > index) state.currentIndex--;
+  else if (state.currentIndex >= state.images.length) state.currentIndex = state.images.length - 1;
+  invalidateRandomTimeSchedule();
+}
+
+function clearAllImages() {
+  state.images.forEach(releaseImageResource);
+  state.images = [];
+  state.currentIndex = -1;
+  state.previewZoomMode = 'fit';
+  invalidateRandomTimeSchedule();
 }
 
 function renderThumbnails() {
@@ -1487,19 +2248,20 @@ function renderThumbnails() {
   state.images.forEach((img, idx) => {
     const t = document.createElement('div');
     t.className = 'thumb' + (idx === state.currentIndex ? ' active' : '');
-    t.style.backgroundImage = `url(${img.dataUrl})`;
+    t.style.backgroundImage = `url(${img.objectUrl})`;
     t.title = img.name;
     t.innerHTML = `<div class="thumb-del">✕</div>`;
     t.onclick = (e) => {
       if (e.target.classList.contains('thumb-del')) {
-        state.images.splice(idx, 1);
-        if (state.images.length === 0) state.currentIndex = -1;
-        else if (state.currentIndex >= state.images.length) state.currentIndex = state.images.length - 1;
+        removeImageAt(idx);
       } else {
         state.currentIndex = idx;
       }
       renderThumbnails();
       renderPreview();
+      updateLivePreview();
+      updateRandomTimeStatus();
+      updateBatchLocationUI();
       updateFooter();
     };
     list.insertBefore(t, addBtn);
@@ -1510,9 +2272,15 @@ function renderThumbnails() {
 }
 
 function updateFooter() {
-  $('#footerInfo').innerHTML = state.images.length === 0
-    ? '共 <strong>0</strong> 张图片 · 等待上传'
-    : `共 <strong>${state.images.length}</strong> 张图片 · 当前第 <strong>${state.currentIndex + 1}</strong> 张`;
+  if (state.images.length === 0) {
+    $('#footerInfo').innerHTML = '共 <strong>0</strong> 张图片 · 等待上传';
+  } else if (state.watermark.batchLocationEnabled) {
+    const locationCount = getLocationsForActiveTag().length;
+    const outputCount = getPlannedOutputCount();
+    $('#footerInfo').innerHTML = `共 <strong>${state.images.length}</strong> 张图片 · 当前标签 <strong>${locationCount}</strong> 个地点 · 预计导出 <strong>${outputCount}</strong> 张`;
+  } else {
+    $('#footerInfo').innerHTML = `共 <strong>${state.images.length}</strong> 张图片 · 当前第 <strong>${state.currentIndex + 1}</strong> 张`;
+  }
   $('#btnExport').disabled = state.images.length === 0;
 }
 
@@ -1521,19 +2289,25 @@ function updateFooter() {
  * ============================================================ */
 function renderPreview() {
   const canvas = $('#previewCanvas');
+  const preview = $('#preview');
   const empty = $('#previewEmpty');
   const toolbar = $('#previewToolbar');
   const info = $('#previewInfo');
   const hint = $('#previewHint');
 
   if (state.currentIndex === -1) {
+    preview.classList.remove('zoom-100');
     canvas.style.display = 'none';
     empty.style.display = 'block';
     toolbar.style.display = 'none';
     info.style.display = 'none';
     hint.style.display = 'none';
+    state.watermark._renderedBlock = null;
     return;
   }
+
+  const imgData = state.images[state.currentIndex];
+  if (!imgData) return;
 
   empty.style.display = 'none';
   canvas.style.display = 'block';
@@ -1541,119 +2315,159 @@ function renderPreview() {
   info.style.display = 'block';
   hint.style.display = 'block';
 
-  const imgData = state.images[state.currentIndex];
-  const maxW = $('#preview').clientWidth * 0.8;
-  const maxH = $('#preview').clientHeight * 0.8;
-  const ratio = imgData.width / imgData.height;
+  const isActual = state.previewZoomMode === '100';
+  preview.classList.toggle('zoom-100', isActual);
+
   let dispW = imgData.width;
   let dispH = imgData.height;
+  let previewScale = 1;
 
-  if (dispW > maxW) { dispW = maxW; dispH = dispW / ratio; }
-  if (dispH > maxH) { dispH = maxH; dispW = dispH * ratio; }
+  if (isActual) {
+    const pixels = dispW * dispH;
+    if (pixels > MAX_PREVIEW_PIXELS) {
+      previewScale = Math.sqrt(MAX_PREVIEW_PIXELS / pixels);
+      dispW = Math.max(1, Math.round(dispW * previewScale));
+      dispH = Math.max(1, Math.round(dispH * previewScale));
+    }
+  } else {
+    const maxW = Math.max(120, preview.clientWidth * 0.8);
+    const maxH = Math.max(120, preview.clientHeight * 0.8);
+    previewScale = Math.min(1, maxW / imgData.width, maxH / imgData.height);
+    dispW = Math.max(1, Math.round(imgData.width * previewScale));
+    dispH = Math.max(1, Math.round(imgData.height * previewScale));
+  }
 
-  const dpr = window.devicePixelRatio || 1;
-  canvas.width = dispW * dpr;
-  canvas.height = dispH * dpr;
-  canvas.style.width = dispW + 'px';
-  canvas.style.height = dispH + 'px';
+  const dpr = isActual ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.max(1, Math.round(dispW * dpr));
+  canvas.height = Math.max(1, Math.round(dispH * dpr));
+  canvas.style.width = `${dispW}px`;
+  canvas.style.height = `${dispH}px`;
 
   const ctx = canvas.getContext('2d');
-  ctx.scale(dpr, dpr);
+  if (!ctx) {
+    showToast('当前浏览器无法创建 Canvas');
+    return;
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, dispW, dispH);
   ctx.drawImage(imgData.image, 0, 0, dispW, dispH);
 
-  drawWatermark(ctx, dispW, dispH);
+  const previewDate = getWatermarkDateForIndex(state.currentIndex);
+  const previewLocation = getWatermarkLocationForIndex(state.currentIndex);
+  drawWatermark(ctx, dispW, dispH, {
+    watermark: state.watermark,
+    date: previewDate,
+    location: previewLocation,
+    cacheBlock: true,
+  });
 
-  info.textContent = `${imgData.name} · ${imgData.width} × ${imgData.height}`;
+  const zoomText = isActual
+    ? (previewScale === 1 ? '100%' : `${Math.round(previewScale * 100)}%（大图保护）`)
+    : `${Math.round(previewScale * 100)}%`;
+  const timeInfo = state.watermark.timeMode === 'random'
+    ? ` · 随机时间 ${formatDateTimeCN(previewDate)}`
+    : '';
+  const locationInfo = state.watermark.batchLocationEnabled
+    ? ` · 批量地点 ${previewLocation}`
+    : '';
+  info.textContent = `${imgData.name} · ${imgData.width} × ${imgData.height} · 预览 ${zoomText}${timeInfo}${locationInfo}`;
 }
 
-function drawWatermark(ctx, W, H) {
-  const w = state.watermark;
-  const now = w.currentDate;
-  const fontFamily = 'PingFang SC, Microsoft YaHei, sans-serif';
+function getWatermarkScale(W, H) {
+  return Math.max(0.01, Math.min(W / WATERMARK_BASE_WIDTH, H / WATERMARK_BASE_HEIGHT));
+}
 
-  const bigSize = w.bigSize;
-  const smallSize = w.smallSize;
+function drawWatermark(ctx, W, H, options = {}) {
+  const w = options.watermark || state.watermark;
+  const now = options.date || w.currentDate || new Date();
+  const cacheBlock = options.cacheBlock === true;
+  const fontFamily = 'PingFang SC, Microsoft YaHei, sans-serif';
+  const scale = getWatermarkScale(W, H);
+
+  let bigSize = Math.max(1, w.bigSize * scale);
+  let smallSize = Math.max(1, w.smallSize * scale);
+  const marginX = Math.max(0, w.marginX * scale);
+  const marginY = Math.max(0, w.marginY * scale);
   const timeText = formatTime(now, w.timeFormat);
   const dateText = formatDate(now, w.dateFormat);
   const weekdayText = getWeekdayCN(now);
-  const locText = w.locationManual || w.locationAuto || '未获取位置';
+  const locText = Object.prototype.hasOwnProperty.call(options, 'location')
+    ? (options.location || '未获取位置')
+    : (w.locationManual || w.locationAuto || '未获取位置');
+  const smallText = `${dateText}   ${weekdayText}   📍  ${locText}`;
 
   ctx.save();
-
-  // 第一行（时间）测量
-  ctx.font = `300 ${bigSize}px ${fontFamily}`;
   ctx.textBaseline = 'alphabetic';
-  const bigW = ctx.measureText(timeText).width;
 
-  // 第二行（日期+星期+地点）测量
+  ctx.font = `300 ${bigSize}px ${fontFamily}`;
+  let bigW = ctx.measureText(timeText).width;
+
   ctx.font = `400 ${smallSize}px ${fontFamily}`;
-  const pad = '   ';  // 间距
-  const sep1 = '   ';  // 日期与星期
-  const sep2 = '   ';  // 星期与📍
-  const smallText = `${dateText}${sep1}${weekdayText}${sep2}📍  ${locText}`;
-  const smallW = ctx.measureText(smallText).width;
+  let smallW = ctx.measureText(smallText).width;
+  const availableWidth = Math.max(1, W - Math.max(4 * scale, marginX * 2));
+  if (smallW > availableWidth) {
+    const shrink = availableWidth / smallW;
+    smallSize = Math.max(1, smallSize * shrink);
+    ctx.font = `400 ${smallSize}px ${fontFamily}`;
+    smallW = ctx.measureText(smallText).width;
+  }
+  if (bigW > availableWidth) {
+    const shrink = availableWidth / bigW;
+    bigSize = Math.max(1, bigSize * shrink);
+    ctx.font = `300 ${bigSize}px ${fontFamily}`;
+    bigW = ctx.measureText(timeText).width;
+  }
 
-  // 行间距
   const lineGap = bigSize * 0.6;
-  const blockW = Math.max(bigW, smallW);
-  const blockH = bigSize + lineGap + smallSize * 1.2;
+  const blockW = Math.min(W, Math.max(bigW, smallW));
+  const blockH = Math.min(H, bigSize + lineGap + smallSize * 1.2);
 
-  // 位置
-  let x, y;
+  let x;
+  let y;
   if (w.customX !== null && w.customY !== null) {
-    // 拖拽后的相对坐标（0~1）
     x = w.customX * W - blockW / 2;
     y = w.customY * H - blockH / 2;
-    // 边界保护
-    if (x < 0) x = 0;
-    if (y < 0) y = 0;
-    if (x + blockW > W) x = W - blockW;
-    if (y + blockH > H) y = H - blockH;
   } else {
-    const mx = w.marginX;
-    const my = w.marginY;
     switch (w.position) {
-      case 'tl': x = mx; y = my; break;
-      case 'tc': x = (W - blockW) / 2; y = my; break;
-      case 'tr': x = W - blockW - mx; y = my; break;
-      case 'ml': x = mx; y = (H - blockH) / 2; break;
+      case 'tl': x = marginX; y = marginY; break;
+      case 'tc': x = (W - blockW) / 2; y = marginY; break;
+      case 'tr': x = W - blockW - marginX; y = marginY; break;
+      case 'ml': x = marginX; y = (H - blockH) / 2; break;
       case 'mc': x = (W - blockW) / 2; y = (H - blockH) / 2; break;
-      case 'mr': x = W - blockW - mx; y = (H - blockH) / 2; break;
-      case 'bl': x = mx; y = H - blockH - my; break;
-      case 'bc': x = (W - blockW) / 2; y = H - blockH - my; break;
-      case 'br': x = W - blockW - mx; y = H - blockH - my; break;
-      default: x = (W - blockW) / 2; y = H - blockH - my;
+      case 'mr': x = W - blockW - marginX; y = (H - blockH) / 2; break;
+      case 'bl': x = marginX; y = H - blockH - marginY; break;
+      case 'bc': x = (W - blockW) / 2; y = H - blockH - marginY; break;
+      case 'br': x = W - blockW - marginX; y = H - blockH - marginY; break;
+      default: x = (W - blockW) / 2; y = H - blockH - marginY;
     }
   }
+
+  x = Math.max(0, Math.min(Math.max(0, W - blockW), x));
+  y = Math.max(0, Math.min(Math.max(0, H - blockH), y));
 
   ctx.globalAlpha = w.opacity;
   ctx.fillStyle = w.textColor;
   ctx.textAlign = 'center';
 
-  // 阴影
   if (w.shadow) {
     ctx.shadowColor = 'rgba(0,0,0,0.65)';
-    ctx.shadowBlur = 8;
-    ctx.shadowOffsetX = 2;
-    ctx.shadowOffsetY = 2;
+    ctx.shadowBlur = Math.max(1, 8 * scale);
+    ctx.shadowOffsetX = 2 * scale;
+    ctx.shadowOffsetY = 2 * scale;
   }
 
   const centerX = x + blockW / 2;
-
-  // 第一行：时间
   ctx.font = `300 ${bigSize}px ${fontFamily}`;
-  ctx.textBaseline = 'alphabetic';
   ctx.fillText(timeText, centerX, y + bigSize);
 
-  // 第二行：日期 星期 📍 地点
   ctx.font = `400 ${smallSize}px ${fontFamily}`;
   ctx.fillText(smallText, centerX, y + bigSize + lineGap + smallSize);
-
   ctx.restore();
 
-  // 缓存水印位置用于拖拽检测
-  state.watermark._renderedBlock = { x, y, w: blockW, h: blockH };
+  if (cacheBlock) {
+    state.watermark._renderedBlock = { x, y, w: blockW, h: blockH };
+  }
+  return { x, y, w: blockW, h: blockH };
 }
 
 /* ============================================================
@@ -1744,11 +2558,16 @@ function syncPropertyPanel() {
     s.classList.toggle('active', s.dataset.color === w.textColor);
   });
   $('#shadowToggle').classList.toggle('on', w.shadow);
+  updateBatchLocationUI();
 
   $('#locationManual').value = w.locationManual;
   $('#dateFormat').value = w.dateFormat;
   $('#timeFormat').value = w.timeFormat;
-  $('#realtimeTime').classList.toggle('on', w.realtimeTime);
+  $('#timeMode').value = w.timeMode;
+  $('#randomTimeStart').value = w.randomStart;
+  $('#randomTimeEnd').value = w.randomEnd;
+  $('#randomMinGap').value = w.randomMinGap;
+  updateTimeModeUI();
 }
 
 function setupPropertyBindings() {
@@ -1816,6 +2635,21 @@ function setupPropertyBindings() {
   };
 
   // 地点
+  $('#batchLocationToggle').onclick = () => {
+    state.watermark.batchLocationEnabled = !state.watermark.batchLocationEnabled;
+    state.locationLib.selectedId = null;
+    invalidateRandomTimeSchedule();
+    updateBatchLocationUI();
+    renderLocationLib();
+    renderPreview();
+    updateLivePreview();
+    updateRandomTimeStatus();
+    updateFooter();
+    showToast(state.watermark.batchLocationEnabled
+      ? '已开启：按当前标签地点顺序批量分配'
+      : '已关闭批量地点分配');
+  };
+
   $('#locationManual').oninput = (e) => {
     state.watermark.locationManual = e.target.value;
     renderPreview();
@@ -1832,21 +2666,59 @@ function setupPropertyBindings() {
     state.watermark.timeFormat = e.target.value;
     renderPreview();
     updateLivePreview();
+    if (state.watermark.timeMode === 'realtime') startRealtimeTimer();
   };
-  $('#realtimeTime').onclick = () => {
-    state.watermark.realtimeTime = !state.watermark.realtimeTime;
-    $('#realtimeTime').classList.toggle('on', state.watermark.realtimeTime);
-    if (state.watermark.realtimeTime) startRealtimeTimer();
-    else if (realtimeTimer) { clearInterval(realtimeTimer); realtimeTimer = null; }
+  $('#timeMode').onchange = (e) => {
+    state.watermark.timeMode = e.target.value;
+    if (state.watermark.timeMode === 'realtime') {
+      invalidateRandomTimeSchedule();
+      state.watermark.currentDate = new Date();
+      startRealtimeTimer();
+    } else {
+      if (realtimeTimer) {
+        clearTimeout(realtimeTimer);
+        realtimeTimer = null;
+      }
+      initializeRandomTimeDefaults();
+      ensureRandomTimeSchedule({ regenerate: true });
+    }
+    syncPropertyPanel();
+    renderPreview();
+    updateLivePreview();
+  };
+
+  const handleRandomTimeConfigChange = () => {
+    state.watermark.randomStart = $('#randomTimeStart').value;
+    state.watermark.randomEnd = $('#randomTimeEnd').value;
+    state.watermark.randomMinGap = Number.parseInt($('#randomMinGap').value, 10) || 1;
+    invalidateRandomTimeSchedule();
+    ensureRandomTimeSchedule();
+    renderPreview();
+    updateLivePreview();
+  };
+  $('#randomTimeStart').onchange = handleRandomTimeConfigChange;
+  $('#randomTimeEnd').onchange = handleRandomTimeConfigChange;
+  $('#randomMinGap').oninput = handleRandomTimeConfigChange;
+  $('#regenerateRandomTimes').onclick = () => {
+    const result = ensureRandomTimeSchedule({ regenerate: true, showToastMessage: true });
+    if (result.ok) {
+      renderPreview();
+      updateLivePreview();
+    }
   };
 
   // 顶部按钮
   $('#btnLocate').onclick = tryGeolocation;
   $('#btnRefresh').onclick = () => {
-    state.watermark.currentDate = new Date();
+    if (state.watermark.timeMode === 'random') {
+      const result = ensureRandomTimeSchedule({ regenerate: true, showToastMessage: true });
+      if (!result.ok) return;
+    } else {
+      state.watermark.currentDate = new Date();
+      showToast('时间已刷新');
+    }
     renderPreview();
     updateLivePreview();
-    showToast('时间已刷新');
   };
   $('#btnHelp').onclick = () => {
     alert(`水印大王使用说明：
@@ -1856,9 +2728,14 @@ function setupPropertyBindings() {
 • 第二行（小号）：日期 + 星期 + 📍 + 地点
   示例：2026.06.20   周六   📍  郑州市·国宾中心喜堂
 
+【时间设置】
+• 实时系统时间：预览自动刷新；批量导出使用开始导出时的同一时间
+• 指定范围随机：在开始/结束时间之间为每张图片生成一个随机时间
+• 批量随机时间按图片顺序递增，并保证相邻图片至少间隔指定分钟数
+• 如果时间范围不足，页面会提示所需的最小时长并阻止导出
+
 【自动数据】
-• 时间：自动取系统时间（可关）
-• 地点：浏览器定位 + OSM 反查（无需 key）
+• 地点：点击右上角主动定位 + OSM 反查（无需 key）
 
 【调整位置】
 • 点击右侧九宫格定位
@@ -1868,23 +2745,29 @@ function setupPropertyBindings() {
 【地点库】
 • 左侧"管理"按钮进入标签管理模式
 • 支持自定义新标签
-• 删除带地点的标签会自动归到"其他"
+• 删除标签时，会同时删除该标签下的全部地点
+• "备份配置"可下载全部地点和标签
+• "恢复配置"可从 JSON 备份覆盖恢复
+• 开启批量地点后，图片与当前标签地点按列表顺序一一对应
+• 图片多于地点时，可确认后仅导出能够匹配的前 N 张
 
 【批量处理】
 • 拖拽上传多张图片
 • 一次配置，所有图片自动应用
+• 预览和导出按图片尺寸等比缩放
 • 点"导出"打包成 ZIP
 
-提示：浏览器定位需要用户授权`);
+提示：浏览器定位需要用户授权，并要求 HTTPS 或 localhost 环境`);
   };
 
   $('#btnClear').onclick = () => {
     if (state.images.length === 0) return;
     if (confirm(`确定清空全部 ${state.images.length} 张图片？`)) {
-      state.images = [];
-      state.currentIndex = -1;
+      clearAllImages();
       renderThumbnails();
       renderPreview();
+      updateLivePreview();
+      updateRandomTimeStatus();
       updateFooter();
     }
   };
@@ -1896,28 +2779,29 @@ function setupPropertyBindings() {
 function setupToolbar() {
   $('#btnDeleteCurrent').onclick = () => {
     if (state.currentIndex === -1) return;
-    state.images.splice(state.currentIndex, 1);
-    if (state.images.length === 0) state.currentIndex = -1;
-    else if (state.currentIndex >= state.images.length) state.currentIndex = state.images.length - 1;
+    removeImageAt(state.currentIndex);
     renderThumbnails();
     renderPreview();
+    updateLivePreview();
+    updateRandomTimeStatus();
     updateFooter();
   };
-  $('#btnZoomFit').onclick = () => renderPreview();
+
+  $('#btnZoomFit').onclick = () => {
+    state.previewZoomMode = 'fit';
+    renderPreview();
+  };
+
   $('#btnZoom1').onclick = () => {
     const img = state.images[state.currentIndex];
     if (!img) return;
-    const canvas = $('#previewCanvas');
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = img.width * dpr;
-    canvas.height = img.height * dpr;
-    canvas.style.width = img.width + 'px';
-    canvas.style.height = img.height + 'px';
-    const ctx = canvas.getContext('2d');
-    ctx.scale(dpr, dpr);
-    ctx.drawImage(img.image, 0, 0);
-    drawWatermark(ctx, img.width, img.height);
-    showToast('实际尺寸（可能超出视口）');
+    state.previewZoomMode = '100';
+    renderPreview();
+    if (img.width * img.height > MAX_PREVIEW_PIXELS) {
+      showToast('图片过大，已限制预览像素以避免浏览器卡顿');
+    } else {
+      showToast('已切换为 100% 预览，可滚动查看');
+    }
   };
 }
 
@@ -1944,82 +2828,224 @@ function setupExport() {
   $('#exportQuality').oninput = (e) => { $('#qualityVal').textContent = `${e.target.value}%`; };
 
   $('#modalConfirm').onclick = doExport;
+  $('#cancelExportBtn').onclick = () => {
+    exportCancelRequested = true;
+    $('#progressText').textContent = '正在取消，当前图片处理完成后停止...';
+  };
+}
+
+function createExportCancelledError() {
+  const error = new Error('导出已取消');
+  error.name = 'ExportCancelledError';
+  return error;
+}
+
+function ensureExportNotCancelled() {
+  if (exportCancelRequested) throw createExportCancelledError();
+}
+
+function mimeToExtension(mimeType) {
+  const map = {
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp',
+  };
+  return map[mimeType] || 'png';
+}
+
+function createUniqueFileName(name, usedNames) {
+  const dot = name.lastIndexOf('.');
+  const base = dot > 0 ? name.substring(0, dot) : name;
+  const ext = dot > 0 ? name.substring(dot) : '';
+  let candidate = name;
+  let suffix = 2;
+
+  while (usedNames.has(candidate.toLowerCase())) {
+    candidate = `${base}_${suffix++}${ext}`;
+  }
+  usedNames.add(candidate.toLowerCase());
+  return candidate;
 }
 
 async function doExport() {
   const modal = $('#exportModal');
   const fmt = $('.format-card.active').dataset.fmt;
-  const ext = fmt.split('/')[1];
   const quality = +$('#exportQuality').value / 100;
   const sizeMode = $('#exportSize').value;
   const namingMode = $('#exportNaming').value;
   const exportMode = $('#exportMode').value;
+  let exportImages = [...state.images];
+  let exportLocations = exportImages.map(() =>
+    state.watermark.locationManual || state.watermark.locationAuto || '未获取位置'
+  );
+  let skippedByLocation = 0;
+
+  if (state.watermark.batchLocationEnabled) {
+    const availableLocations = getLocationsForActiveTag();
+    const tagName = state.locationLib.activeTag === '__all__' ? '全部' : state.locationLib.activeTag;
+    if (availableLocations.length === 0) {
+      alert(`当前“${tagName}”标签下没有地点，无法批量生成水印。`);
+      return;
+    }
+
+    if (exportImages.length > availableLocations.length) {
+      const proceed = confirm(
+        `当前有 ${exportImages.length} 张图片，但“${tagName}”下只有 ${availableLocations.length} 个地点。\n\n` +
+        `继续后只会生成前 ${availableLocations.length} 张图片，其余 ${exportImages.length - availableLocations.length} 张不会导出。是否继续？`
+      );
+      if (!proceed) return;
+      skippedByLocation = exportImages.length - availableLocations.length;
+      exportImages = exportImages.slice(0, availableLocations.length);
+    }
+
+    exportLocations = availableLocations
+      .slice(0, exportImages.length)
+      .map(location => location.name);
+  }
+
+  const exportDate = new Date();
+  let exportDates;
+
+  if (state.watermark.timeMode === 'random') {
+    const result = ensureRandomTimeSchedule({ count: exportImages.length });
+    if (!result.ok) {
+      showToast(result.error.message, 5000);
+      return;
+    }
+    exportDates = result.schedule.slice(0, exportImages.length);
+  } else {
+    exportDates = Array.from({ length: exportImages.length }, () => exportDate);
+  }
+
+  const exportWatermark = { ...state.watermark, currentDate: exportDate, _renderedBlock: null };
+  const usedNames = new Set();
+
+  if (exportImages.length === 0) return;
+  if (exportMode === 'single' && exportImages.length > 5) {
+    const proceed = confirm('逐张下载多张图片可能被浏览器拦截。建议使用 ZIP。仍要继续逐张下载吗？');
+    if (!proceed) return;
+  }
+  if (exportMode === 'zip' && typeof JSZip === 'undefined') {
+    showToast('ZIP 组件加载失败，请检查网络或改用逐张下载', 4000);
+    return;
+  }
 
   modal.classList.remove('show');
   const overlay = $('#progressOverlay');
+  exportCancelRequested = false;
+  $('#progressFill').style.width = '0%';
+  $('#cancelExportBtn').disabled = false;
   overlay.classList.add('show');
 
   try {
     if (exportMode === 'zip') {
       const zip = new JSZip();
-      for (let i = 0; i < state.images.length; i++) {
-        $('#progressText').textContent = `处理 ${i + 1} / ${state.images.length}...`;
-        $('#progressFill').style.width = ((i + 1) / state.images.length * 100) + '%';
-        const blob = await renderImageToBlob(state.images[i], fmt, quality, sizeMode);
-        const name = generateExportName(state.images[i].name, ext, namingMode, i + 1);
-        zip.file(name, blob);
+      for (let i = 0; i < exportImages.length; i++) {
+        ensureExportNotCancelled();
+        $('#progressText').textContent = `处理 ${i + 1} / ${exportImages.length}...`;
+        $('#progressFill').style.width = `${(i + 1) / exportImages.length * 85}%`;
+        const blob = await renderImageToBlob(exportImages[i], fmt, quality, sizeMode, exportWatermark, exportDates[i], exportLocations[i]);
+        ensureExportNotCancelled();
+        const actualExt = mimeToExtension(blob.type || fmt);
+        const rawName = generateExportName(exportImages[i].name, actualExt, namingMode, i + 1, exportDates[i]);
+        zip.file(createUniqueFileName(rawName, usedNames), blob);
       }
+
       $('#progressText').textContent = '正在打包 ZIP...';
-      const zipBlob = await zip.generateAsync({ type: 'blob' });
-      downloadBlob(zipBlob, `watermarked_${Date.now()}.zip`);
+      const zipBlob = await zip.generateAsync(
+        { type: 'blob', streamFiles: true },
+        metadata => {
+          ensureExportNotCancelled();
+          $('#progressFill').style.width = `${85 + metadata.percent * 0.15}%`;
+        }
+      );
+      ensureExportNotCancelled();
+      downloadBlob(zipBlob, `watermarked_${formatDate(exportDate, 'YYYYMMDD')}_${Date.now()}.zip`);
     } else {
-      for (let i = 0; i < state.images.length; i++) {
-        $('#progressText').textContent = `下载 ${i + 1} / ${state.images.length}...`;
-        $('#progressFill').style.width = ((i + 1) / state.images.length * 100) + '%';
-        const blob = await renderImageToBlob(state.images[i], fmt, quality, sizeMode);
-        const name = generateExportName(state.images[i].name, ext, namingMode, i + 1);
-        downloadBlob(blob, name);
-        await new Promise(r => setTimeout(r, 200));
+      for (let i = 0; i < exportImages.length; i++) {
+        ensureExportNotCancelled();
+        $('#progressText').textContent = `下载 ${i + 1} / ${exportImages.length}...`;
+        $('#progressFill').style.width = `${(i + 1) / exportImages.length * 100}%`;
+        const blob = await renderImageToBlob(exportImages[i], fmt, quality, sizeMode, exportWatermark, exportDates[i], exportLocations[i]);
+        ensureExportNotCancelled();
+        const actualExt = mimeToExtension(blob.type || fmt);
+        const rawName = generateExportName(exportImages[i].name, actualExt, namingMode, i + 1, exportDates[i]);
+        downloadBlob(blob, createUniqueFileName(rawName, usedNames));
+        await new Promise(resolve => setTimeout(resolve, 250));
       }
     }
+
+    $('#progressFill').style.width = '100%';
     $('#progressText').textContent = '✓ 导出完成';
+    $('#cancelExportBtn').disabled = true;
     setTimeout(() => overlay.classList.remove('show'), 800);
-    showToast(`已导出 ${state.images.length} 张图片`);
+    showToast(skippedByLocation > 0
+      ? `已导出 ${exportImages.length} 张，因地点不足跳过 ${skippedByLocation} 张`
+      : `已导出 ${exportImages.length} 张图片`);
   } catch (err) {
     console.error(err);
-    $('#progressText').textContent = '✗ 导出失败: ' + err.message;
-    setTimeout(() => overlay.classList.remove('show'), 2000);
+    $('#cancelExportBtn').disabled = true;
+    if (err.name === 'ExportCancelledError') {
+      $('#progressText').textContent = '已取消导出';
+      setTimeout(() => overlay.classList.remove('show'), 600);
+      showToast('导出已取消');
+    } else {
+      $('#progressText').textContent = `✗ 导出失败: ${err.message}`;
+      setTimeout(() => overlay.classList.remove('show'), 2200);
+    }
   }
 }
 
-function renderImageToBlob(imgData, mimeType, quality, sizeMode) {
+function renderImageToBlob(imgData, mimeType, quality, sizeMode, watermarkSnapshot, watermarkDate, watermarkLocation = null) {
   return new Promise((resolve, reject) => {
     let W = imgData.width;
     let H = imgData.height;
     if (sizeMode !== 'original') {
       const maxSide = +sizeMode;
-      if (W >= H && W > maxSide) { H = Math.round(H * maxSide / W); W = maxSide; }
-      else if (H > W && H > maxSide) { W = Math.round(W * maxSide / H); H = maxSide; }
+      if (W >= H && W > maxSide) {
+        H = Math.round(H * maxSide / W);
+        W = maxSide;
+      } else if (H > W && H > maxSide) {
+        W = Math.round(W * maxSide / H);
+        H = maxSide;
+      }
+    }
+
+    if (W * H > MAX_IMAGE_PIXELS) {
+      reject(new Error(`${imgData.name} 输出像素过大`));
+      return;
     }
 
     const canvas = document.createElement('canvas');
     canvas.width = W;
     canvas.height = H;
     const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      reject(new Error('无法创建导出 Canvas'));
+      return;
+    }
+
     ctx.drawImage(imgData.image, 0, 0, W, H);
-    drawWatermark(ctx, W, H);
+    drawWatermark(ctx, W, H, {
+      watermark: watermarkSnapshot,
+      date: watermarkDate,
+      location: watermarkLocation,
+      cacheBlock: false,
+    });
 
     canvas.toBlob(blob => {
+      canvas.width = 1;
+      canvas.height = 1;
       if (blob) resolve(blob);
-      else reject(new Error('canvas.toBlob 失败'));
-    }, mimeType, quality);
+      else reject(new Error('浏览器不支持所选输出格式'));
+    }, mimeType, mimeType === 'image/png' ? undefined : quality);
   });
 }
 
-function generateExportName(originalName, ext, mode, idx) {
+function generateExportName(originalName, ext, mode, idx, exportDate = new Date()) {
   const dot = originalName.lastIndexOf('.');
-  const base = dot > 0 ? originalName.substring(0, dot) : originalName;
-  const dt = formatDate(new Date(), 'YYYYMMDD');
+  const base = (dot > 0 ? originalName.substring(0, dot) : originalName) || `image_${idx}`;
+  const dt = formatDate(exportDate, 'YYYYMMDD');
   switch (mode) {
     case 'wm': return `${base}_wm.${ext}`;
     case 'dt': return `${dt}_${base}.${ext}`;
@@ -2042,18 +3068,27 @@ function init() {
   loadLocationLib();
   renderLocationLib();
   setupLocationLib();
+  setupLocationBackupRestore();
   setupFileUpload();
   setupPropertyBindings();
   setupToolbar();
   setupExport();
   setupDrag();
+  initializeRandomTimeDefaults();
   syncPropertyPanel();
 
   state.watermark.currentDate = new Date();
-  startRealtimeTimer();
+  if (state.watermark.timeMode === 'realtime') startRealtimeTimer();
+  else ensureRandomTimeSchedule({ regenerate: true });
   updateLivePreview();
+  updateRandomTimeStatus();
+  updateBatchLocationUI();
+  updateFooter();
 
-  setTimeout(() => tryGeolocation(), 500);
+  window.addEventListener('beforeunload', () => {
+    state.images.forEach(releaseImageResource);
+    if (geocodeController) geocodeController.abort();
+  });
 
   window.addEventListener('resize', () => {
     if (state.currentIndex !== -1) renderPreview();
